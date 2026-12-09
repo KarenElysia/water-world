@@ -27,6 +27,16 @@ The sea is one flat sheet. There is no mesh for the sand under it.
 - **Sound with no audio files** (`src/sound-bank.js`, `src/sound.js`): the waterfall, slow laps against the stone, a fountain, palm rustle, wind chimes under the pavilions, small birds and gulls, all synthesised with Web Audio. Every sound follows the camera: the waterfall grows from a far murmur to a roar as you come close, and laps come from the nearest wall or rock.
 - **The tour** (`src/main.js`): a closed path through the lagoon with stops at the pavilions, the waterfall, the arch, the boulders and the coral.
 
+## 放置ゲーム「ラグーン・リバイバル」
+
+このフォークでは潟湖が放置ゲームになっています（企画書: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md)）。
+
+- 施設がシェルを生み、閉じている間も最大 8 時間ぶん貯まります。水面をタップしても少し集まります。
+- 施設を育てると、カモメ・帆船・噴水が潟湖に戻ってきます。
+- 「島を共有」で URL を友達に送ると、あなたの潟湖を見に来られます。訪問者は「ボトルメール」のコードを作って送り返せ、受け取った側も送った側もシェルがもらえます。
+- 保存はブラウザ内（localStorage）だけ。サーバーは使いません。
+- `?nogame` で元のシーンだけを表示します。
+
 ## Run it
 
 ```

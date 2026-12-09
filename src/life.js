@@ -297,8 +297,10 @@ function makeGulls(scene) {
   for (let i = 0; i < N; i++) birds.push({ cx: i < 6 ? 30 + rnd() * 50 : 20 + rnd() * 60, cz: i < 6 ? -30 + rnd() * 28 : -95 + rnd() * 30, r: 10 + rnd() * 22, y: (i < 6 ? 16 : 24) + rnd() * 13, w: (0.10 + rnd() * 0.07) * (rnd() < 0.5 ? -1 : 1), ph: rnd() * 6.28, flap: 3.2 + rnd() * 1.2 });
   const tri = (o, a, b, c) => { pos.set([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z], o); };
   const P = V(0, 0, 0), F = V(0, 0, 0), R = V(0, 0, 0), U = V(0, 1, 0), pt = (f, r, u) => P.clone().addScaledVector(F, f).addScaledVector(R, r).addScaledVector(U, u);
+  const api = { mesh, update, count: N }; // count: how many are flying (the idle game brings them back one by one)
   function update(t) {
     birds.forEach((b, i) => {
+      if (i >= api.count) { pos.fill(0, i * 54, i * 54 + 54); return; }
       const a = b.ph + t * b.w, dir = Math.sign(b.w);
       P.set(b.cx + b.r * Math.cos(a), b.y + 1.5 * Math.sin(t * 0.21 + b.ph), b.cz + b.r * Math.sin(a));
       F.set(-Math.sin(a) * dir, 0, Math.cos(a) * dir); R.set(F.z, 0, -F.x);
@@ -312,7 +314,7 @@ function makeGulls(scene) {
     });
     g.attributes.position.needsUpdate = true;
   }
-  return { mesh, update };
+  return api;
 }
 
 export function makeLife({ scene, sea, waves, world }) {
