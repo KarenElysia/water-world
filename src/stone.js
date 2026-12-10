@@ -124,7 +124,10 @@ export async function loadWorld({ scene, sea, onProgress = () => {}, skip = fals
   lightTex.flipY = false; lightTex.colorSpace = THREE.NoColorSpace; lightTex.generateMipmaps = true; lightTex.minFilter = THREE.LinearMipmapLinearFilter; lightTex.magFilter = THREE.LinearFilter; lightTex.anisotropy = 4; lightTex.needsUpdate = true;
   onProgress(0.5);
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await gl.loadAsync(base + meta.model);
+  // a host that serves no .glb gets the model as base64 in JSON (tools/artifact.mjs)
+  const gltf = /\.json$/.test(meta.model)
+    ? await fetch(base + meta.model).then((r) => r.json()).then((j) => gl.parseAsync(Uint8Array.from(atob(j.glb), (c) => c.charCodeAt(0)).buffer, base))
+    : await gl.loadAsync(base + meta.model);
   onProgress(0.9);
   const stone = stoneMaterial(sea, lightTex, meta), rock = stoneMaterial(sea, lightTex, meta, true), tree = treeMaterial(sea, meta);
   const keep = [];

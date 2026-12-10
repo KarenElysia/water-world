@@ -16,3 +16,4 @@ tools/*
 !tools/pack.mjs
 .DS_Store
 .claude/
+dist-artifact

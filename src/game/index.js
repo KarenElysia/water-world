@@ -5,9 +5,16 @@ import { islandCode, readIsland, giftCode, readGift } from './share.js';
 import { makeHud } from './hud.js';
 import { applyToScene, waterPoint, ripple } from './scene-hooks.js';
 
+const VISIT_KEY = 'lagoon-revival-visit';
+const goHome = () => { try { sessionStorage.removeItem(VISIT_KEY); } catch {} if (location.search) location.href = location.pathname; else location.reload(); };
+// an island code on its own, or anywhere in a pasted address
+const codeIn = (text) => (String(text).match(/I1\.[A-Za-z0-9_-]+/) || [null])[0];
+
 export function makeGame({ life, sea, camera, canvas, query, now = Date.now }) {
   const mine = load(now());
-  const visit = query.has('visit') ? readIsland(query.get('visit')) : null;
+  // a friend's island: from ?visit= in the address, or from a code pasted in "友達の島へ" (pages that pass no query string)
+  let pasted = null; try { pasted = sessionStorage.getItem(VISIT_KEY); } catch {}
+  const visit = query.has('visit') ? readIsland(query.get('visit')) : pasted ? readIsland(pasted) : null;
   const s = visit ? Object.assign(newState(now()), visit) : mine;   // what is shown: my lagoon, or a friend's
   const hud = makeHud({ visiting: !!visit });
   let saveIn = 5, renderIn = 0, time = 0;
@@ -24,13 +31,19 @@ export function makeGame({ life, sea, camera, canvas, query, now = Date.now }) {
       hud.dialog({ title: 'ボトルメールができました', body: `このコードを${visit.name || '島の持ち主'}さんに送ってください。受け取ると恵みが届きます。` + (first ? `\nお礼にあなたの潟湖へ ${fmt(bonus)} シェルが届きました。` : '\n(訪問のお礼は1日1回です)'),
         field: code, buttons: [{ label: 'コピー', main: true, run: () => { hud.copy(code); } }, { label: '閉じる' }] });
     });
-    hud.btn('自分の潟湖へ戻る').addEventListener('click', () => { location.href = location.pathname; });
+    hud.btn('自分の潟湖へ戻る').addEventListener('click', goHome);
   } else {
     hud.btn('島を共有').addEventListener('click', () => {
-      const url = `${location.origin}${location.pathname}?visit=${islandCode(s)}`;
-      hud.dialog({ title: '島を共有', body: 'このURLを開くと、友達があなたの潟湖を見に来られます。ボトルメールをもらえるかも。', field: url,
-        buttons: [{ label: 'コピー', main: true, run: () => { hud.copy(url); } }, { label: '閉じる' }] });
+      const code = islandCode(s), url = `${location.origin}${location.pathname}?visit=${code}`;
+      hud.dialog({ title: '島を共有', body: 'この島コードを友達に送ってください。友達は「友達の島へ」に貼り付けると、あなたの潟湖を見に来られます。ボトルメールをもらえるかも。', field: code,
+        buttons: [{ label: 'コードをコピー', main: true, run: () => { hud.copy(code); } }, { label: 'URLをコピー', run: () => { hud.copy(url); } }, { label: '閉じる' }] });
     });
+    hud.btn('友達の島へ').addEventListener('click', () => hud.dialog({ title: '友達の島へ', body: '友達から届いた島コード (I1.…) かURLを貼り付けてください。', field: '', readOnly: false,
+      buttons: [{ label: '訪問する', main: true, run: (v) => {
+        const c = codeIn(v);
+        if (!c || !readIsland(c)) { setTimeout(() => hud.dialog({ title: '訪問できませんでした', body: '島コードが読めません。' }), 0); return; }
+        persist(); try { sessionStorage.setItem(VISIT_KEY, c); } catch {} location.reload();
+      } }, { label: 'やめる' }] }));
     hud.btn('ボトルメールを開く').addEventListener('click', () => hud.dialog({ title: 'ボトルメールを開く', body: '友達から届いたコード (G1.…) を貼り付けてください。', field: '', readOnly: false,
       buttons: [{ label: '開く', main: true, run: (v) => {
         const g = readGift(v);
@@ -64,7 +77,7 @@ export function makeGame({ life, sea, camera, canvas, query, now = Date.now }) {
     state: s, hud, visiting: !!visit,
     show() {
       hud.show(); hud.render(s);
-      if (away && away.shells >= 1) {
+      if (away && away.sec >= 60 && away.shells >= 1) {
         earn(mine, away.shells); persist(); hud.render(s);
         const hrs = Math.floor(away.sec / 3600), min = Math.floor((away.sec % 3600) / 60);
         hud.dialog({ title: '留守中の恵み', body: `${hrs ? hrs + '時間' : ''}${min}分のあいだに ${fmt(away.shells)} シェルが集まりました。` });
