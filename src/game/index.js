@@ -1,7 +1,7 @@
 // Lagoon Revival: the idle game laid over the lagoon. Started from main.js; ?nogame leaves the plain scene.
-import { FACILITIES, buy, tick, earn, offline, totalRate, tapValue, fmt, newState } from './state.js';
-import { load, save } from './save.js';
-import { islandCode, readIsland, giftCode, readGift } from './share.js';
+import { FACILITIES, STAMPS, buy, tick, earn, offline, totalRate, tapValue, fmt, newState, shellOf, albumTitle } from './state.js';
+import { load, save, sanitize } from './save.js';
+import { islandCode, readIsland, giftCode, readGift, saveCode, readSaveCode, SAVE_CODE } from './share.js';
 import { makeHud } from './hud.js';
 import { applyToScene, waterPoint, ripple } from './scene-hooks.js';
 
@@ -17,26 +17,41 @@ export function makeGame({ life, sea, camera, canvas, query, now = Date.now }) {
   const visit = query.has('visit') ? readIsland(query.get('visit')) : pasted ? readIsland(pasted) : null;
   const s = visit ? Object.assign(newState(now()), visit) : mine;   // what is shown: my lagoon, or a friend's
   const hud = makeHud({ visiting: !!visit });
-  let saveIn = 5, renderIn = 0, time = 0;
-  const persist = () => save(mine, now());
+  let saveIn = 5, renderIn = 0, time = 0, frozen = false;   // frozen: a transfer code is being restored, so the old state must not be written over it
+  const persist = () => { if (!frozen) save(mine, now()); };
+  const today = () => Math.floor(now() / 864e5);
+  const later = (opts) => setTimeout(() => hud.dialog(opts), 0);   // (a dialog opened from a button's run would be closed by that same click)
+  // a Copy button that says what happened and keeps the dialog open
+  const copyBtn = (label, text, main) => ({ label, main, run: (_, __, el) => { hud.copy(text).then((ok) => { el.textContent = ok ? 'コピーしました' : '選んで長押しでコピー'; }); return false; } });
+
+  // visiting a friend's island puts its shell in the album (once per island)
+  let newShell = null;
+  if (visit && visit.id !== mine.id) {
+    const had = mine.album[visit.id];
+    if (had) had.n = visit.name; else if (Object.keys(mine.album).length < 300) { mine.album[visit.id] = { n: visit.name, d: today() }; newShell = shellOf(visit.id); }
+    persist();
+  }
 
   hud.rows.forEach((r) => r.b.addEventListener('click', () => { if (!visit && buy(s, r.i)) { applyToScene(life, s.lv); persist(); renderIn = 0; } }));
 
   if (visit) {
     hud.btn('ボトルメールを置く').addEventListener('click', () => {
       if (visit.id === mine.id) return hud.dialog({ title: 'これはあなたの潟湖です', body: '友達の島コードを開いたときに、ボトルメールを置けます。' });
-      const day = Math.floor(now() / 864e5), first = mine.visits[visit.id] !== day; let bonus = 0;
-      if (first) { bonus = Math.max(50, totalRate(mine) * 300); earn(mine, bonus); mine.visits[visit.id] = day; persist(); }
-      const code = giftCode(visit.id, mine.name);
-      hud.dialog({ title: 'ボトルメールができました', body: `このコードを${visit.name || '島の持ち主'}さんに送ってください。受け取ると恵みが届きます。` + (first ? `\nお礼にあなたの潟湖へ ${fmt(bonus)} シェルが届きました。` : '\n(訪問のお礼は1日1回です)'),
-        field: code, buttons: [{ label: 'コピー', main: true, run: () => { hud.copy(code); } }, { label: '閉じる' }] });
+      hud.dialog({ title: 'ボトルメールを書く', body: `${visit.name || '島の持ち主'}さんへの一言 (20文字まで・空でもOK) とスタンプを選んでください。`, field: '', readOnly: false, max: 20, choices: STAMPS,
+        buttons: [{ label: '作る', main: true, run: (msg, stamp) => {
+          const first = mine.visits[visit.id] !== today(); let bonus = 0;
+          if (first) { bonus = Math.max(50, totalRate(mine) * 300); earn(mine, bonus); mine.visits[visit.id] = today(); persist(); }
+          const code = giftCode(visit.id, mine.name, now(), Math.random, msg, stamp);
+          later({ title: 'ボトルメールができました', body: `このコードを${visit.name || '島の持ち主'}さんに送ってください。受け取ると恵みが届きます。` + (first ? `\nお礼にあなたの潟湖へ ${fmt(bonus)} シェルが届きました。` : '\n(訪問のお礼は1日1回です)'),
+            field: code, buttons: [copyBtn('コピー', code, true), { label: '閉じる' }] });
+        } }, { label: 'やめる' }] });
     });
     hud.btn('自分の潟湖へ戻る').addEventListener('click', goHome);
   } else {
     hud.btn('島を共有').addEventListener('click', () => {
       const code = islandCode(s), url = `${location.origin}${location.pathname}?visit=${code}`;
       hud.dialog({ title: '島を共有', body: 'この島コードを友達に送ってください。友達は「友達の島へ」に貼り付けると、あなたの潟湖を見に来られます。ボトルメールをもらえるかも。', field: code,
-        buttons: [{ label: 'コードをコピー', main: true, run: () => { hud.copy(code); } }, { label: 'URLをコピー', run: () => { hud.copy(url); } }, { label: '閉じる' }] });
+        buttons: [copyBtn('コードをコピー', code, true), copyBtn('URLをコピー', url), { label: '閉じる' }] });
     });
     hud.btn('友達の島へ').addEventListener('click', () => hud.dialog({ title: '友達の島へ', body: '友達から届いた島コード (I1.…) かURLを貼り付けてください。', field: '', readOnly: false,
       buttons: [{ label: '訪問する', main: true, run: (v) => {
@@ -51,9 +66,26 @@ export function makeGame({ life, sea, camera, canvas, query, now = Date.now }) {
         if (!g) return no('コードが読めません。');
         if (g.to !== s.id) return no('このボトルメールは別の潟湖あてです。');
         if (s.gifts.includes(g.key)) return no('このボトルメールはもう開けています。');
-        const bonus = Math.max(100, totalRate(s) * 600); earn(s, bonus); s.gifts.push(g.key); persist(); renderIn = 0;
-        setTimeout(() => hud.dialog({ title: `${g.from || '名無し'}さんからのボトルメール`, body: `${fmt(bonus)} シェルが届きました。` }), 0);
+        const bonus = Math.max(100, totalRate(s) * 600); earn(s, bonus); s.gifts.push(g.key); s.inbox = [...s.inbox, { from: g.from, msg: g.msg, stamp: g.stamp, day: g.day }].slice(-50); persist(); renderIn = 0;
+        later({ title: `${g.from || '名無し'}さんからのボトルメール`, body: `${STAMPS[g.stamp]} ${g.msg ? `「${g.msg}」\n` : ''}${fmt(bonus)} シェルが届きました。` });
       } }, { label: 'やめる' }] }));
+    hud.btn('届いた手紙').addEventListener('click', () => {
+      const lines = [...s.inbox].reverse().map((m) => { const ago = today() - m.day; return `${STAMPS[m.stamp]} ${m.from || '名無し'}さん${m.msg ? ` 「${m.msg}」` : ''} · ${ago <= 0 ? '今日' : `${ago}日前`}`; });
+      hud.dialog({ title: '届いた手紙', body: lines.length ? lines.join('\n') : 'まだ手紙は届いていません。島を共有して、友達に来てもらいましょう。' });
+    });
+    hud.btn('貝のアルバム').addEventListener('click', () => {
+      const es = Object.entries(s.album);
+      hud.dialog({ title: `貝のアルバム · ${albumTitle(es.length)}`, body: es.length ? `${es.map(([id, a]) => `🐚 ${shellOf(id)} — ${a.n || '名無し'}さんの島`).join('\n')}\n\n訪ねた島: ${es.length}` : '友達の島を訪ねると、その島の貝がここに並びます。' });
+    });
+    hud.btn('引き継ぎ').addEventListener('click', () => hud.dialog({ title: 'データの引き継ぎ', body: '別の端末やブラウザで続きから遊ぶためのコードです。「書き出す」で作ったコードを、新しい側の「読み込む」に貼り付けてください。',
+      buttons: [{ label: '書き出す', main: true, run: () => { persist(); saveCode(mine).then((code) => hud.dialog({ title: '引き継ぎコード', body: 'コードを知っている人は、この潟湖をそのまま再現できます。公開の場には貼らないでください。', field: code, buttons: [copyBtn('コピー', code, true), { label: '閉じる' }] })); } },
+        { label: '読み込む', run: () => { later({ title: '引き継ぎコードを読み込む', body: '書き出したコード (S1.…) を貼り付けてください。', field: '', readOnly: false, buttons: [{ label: '読み込む', main: true, run: (v) => {
+          const bad = (body) => later({ title: '読み込めませんでした', body });
+          if (!SAVE_CODE.test(v.replace(/\s+/g, ''))) { bad('引き継ぎコード (S1.…) が見つかりません。'); return; }
+          readSaveCode(v).then((o) => { const n = sanitize(o, now()); if (!n) return bad('コードが壊れているか、途中で切れています。');
+            hud.dialog({ title: '上書きして引き継ぎますか？', body: `今のデータは消え、${n.name || '名無し'}の潟湖 (累計 ${fmt(n.total)} シェル) に置き換わります。`, buttons: [{ label: '上書きする', main: true, run: () => {
+              frozen = true; if (!save(n, now())) { frozen = false; bad('このブラウザには保存できませんでした。'); return; } location.reload(); } }, { label: 'やめる' }] }); });
+        } }, { label: 'やめる' }] }); } }, { label: '閉じる' }] }));
     hud.btn('名前').addEventListener('click', () => hud.dialog({ title: '潟湖の名前', body: '共有したとき友達に見える名前です (16文字まで)。', field: s.name, readOnly: false,
       buttons: [{ label: '決定', main: true, run: (v) => { s.name = v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 16); persist(); renderIn = 0; } }, { label: 'やめる' }] }));
   }
@@ -81,7 +113,8 @@ export function makeGame({ life, sea, camera, canvas, query, now = Date.now }) {
         earn(mine, away.shells); persist(); hud.render(s);
         const hrs = Math.floor(away.sec / 3600), min = Math.floor((away.sec % 3600) / 60);
         hud.dialog({ title: '留守中の恵み', body: `${hrs ? hrs + '時間' : ''}${min}分のあいだに ${fmt(away.shells)} シェルが集まりました。` });
-      } else if (!visit && mine.total === 0) hud.dialog({ title: 'ラグーン・リバイバルへようこそ', body: '寂れた潟湖を蘇らせましょう。\n水面をタップしてシェルを集め、施設を建てると、放っておいても恵みが増えていきます。\nカモメ・帆船・噴水が少しずつ戻ってきます。' });
+      } else if (newShell) hud.dialog({ title: '貝を拾いました', body: `${visit.name || '名無し'}さんの島で「${shellOf(visit.id)}」を拾いました。貝のアルバムに追加されました。` });
+      else if (!visit && mine.total === 0) hud.dialog({ title: 'ラグーン・リバイバルへようこそ', body: '寂れた潟湖を蘇らせましょう。\n水面をタップしてシェルを集め、施設を建てると、放っておいても恵みが増えていきます。\nカモメ・帆船・噴水が少しずつ戻ってきます。' });
     },
     update(t, dt) {
       time = t; if (!visit) tick(s, dt);

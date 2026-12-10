@@ -13,8 +13,15 @@ export const GROWTH = 1.15, OFFLINE_CAP = 8 * 3600; // seconds
 export const TITLES = [[0, '寂れた潟湖'], [500, '小さな入り江'], [5e3, 'にぎわう浜'], [5e4, '帆船の港'], [5e5, '噴水の楽園'], [5e6, '伝説のラグーン']];
 
 export function newState(now = Date.now(), rand = Math.random) {
-  return { v: 1, id: Math.floor(rand() * 2 ** 32).toString(36), name: '', shells: 0, total: 0, lv: FACILITIES.map(() => 0), saved: now, gifts: [], visits: {} };
+  return { v: 1, id: Math.floor(rand() * 2 ** 32).toString(36), name: '', shells: 0, total: 0, lv: FACILITIES.map(() => 0), saved: now, gifts: [], visits: {}, album: {}, inbox: [] };
 }
+// stamps on bottle mail, and the shell an island gives you (the same island always gives the same shell)
+export const STAMPS = ['🐚', '🌸', '⛵', '🌅', '⭐', '🐠'];
+export const SHELLS = ['ホタテ', 'サザエ', 'アサリ', 'タカラガイ', 'ヒトデ', 'ウニの殻', 'サンゴのかけら', '真珠貝', 'アワビ', 'ツノガイ', 'ホラガイ', 'シャコ貝'];
+export const shellOf = (id) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return SHELLS[h % SHELLS.length]; };
+export const ALBUM_TITLES = [[0, '浜辺の旅人'], [3, '島めぐり見習い'], [7, '潮風の旅人'], [15, 'ラグーンの友']];
+export const albumTitle = (n) => ALBUM_TITLES.reduce((t, [k, name]) => (n >= k ? name : t), ALBUM_TITLES[0][1]);
+
 export const costOf = (i, lv) => Math.ceil(FACILITIES[i].cost * GROWTH ** lv);
 export const mult = (lv) => 2 ** Math.floor(lv / 10);
 export const rateOf = (i, lv) => FACILITIES[i].rate * lv * mult(lv);

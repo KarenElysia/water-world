@@ -23,12 +23,20 @@ export function makeHud({ visiting }) {
 
   // a small modal for messages and codes
   const dlg = h('div', 'lg-dlg'); dlg.hidden = true; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
-  const card = h('div', 'lg-card'), dTitle = h('div', 'lg-dt'), dBody = h('div', 'lg-db'), dField = h('textarea', 'lg-field'), dRow = h('div', 'lg-drow');
-  card.append(dTitle, dBody, dField, dRow); dlg.append(card); document.body.append(dlg);
+  const card = h('div', 'lg-card'), dTitle = h('div', 'lg-dt'), dBody = h('div', 'lg-db'), dChoices = h('div', 'lg-choices'), dField = h('textarea', 'lg-field'), dRow = h('div', 'lg-drow');
+  card.append(dTitle, dBody, dChoices, dField, dRow); dlg.append(card); document.body.append(dlg);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.hidden = true; });
-  function dialog({ title: t, body, field, readOnly = true, buttons = [{ label: 'OK' }] }) {
-    dTitle.textContent = t; dBody.textContent = body || ''; dField.hidden = field == null; dField.value = field || ''; dField.readOnly = readOnly; dRow.replaceChildren();
-    for (const b of buttons) { const e = h('button', 'lg-btn' + (b.main ? ' lg-main' : ''), b.label); e.type = 'button'; e.addEventListener('click', () => { if (b.run?.(dField.value) !== false) dlg.hidden = true; }); dRow.append(e); }
+  // choices: labels to pick one of (the stamps); max: characters allowed in the field; a button's run(value, choice, button)
+  // may return false to keep the dialog open
+  function dialog({ title: t, body, field, readOnly = true, choices, max, buttons = [{ label: 'OK' }] }) {
+    let pick = 0; dTitle.textContent = t; dBody.textContent = body || ''; dField.hidden = field == null; dField.value = field || ''; dField.readOnly = readOnly; dRow.replaceChildren();
+    if (max) dField.maxLength = max; else dField.removeAttribute('maxlength');
+    dChoices.replaceChildren(); dChoices.hidden = !choices;
+    (choices || []).forEach((c, i) => {
+      const e = h('button', 'lg-ch' + (i ? '' : ' on'), c); e.type = 'button'; e.setAttribute('aria-pressed', String(!i));
+      e.addEventListener('click', () => { pick = i; [...dChoices.children].forEach((x, k) => { x.classList.toggle('on', k === i); x.setAttribute('aria-pressed', String(k === i)); }); }); dChoices.append(e);
+    });
+    for (const b of buttons) { const e = h('button', 'lg-btn' + (b.main ? ' lg-main' : ''), b.label); e.type = 'button'; e.addEventListener('click', () => { if (b.run?.(dField.value, pick, e) !== false) dlg.hidden = true; }); dRow.append(e); }
     dlg.hidden = false; (field != null ? dField : dRow.lastChild).focus(); if (field != null && readOnly) dField.select();
   }
   async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } }
