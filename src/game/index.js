@@ -121,7 +121,7 @@ export function makeGame({ life, sea, camera, canvas, query, now = Date.now }) {
     hud.floatText(x, y, lines.join(' '));
     persist(); renderIn = 0;
   }
-  let down = null, hoverAt = 0;
+  let down = null;
   canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   canvas.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 450) return; down = null;
@@ -131,7 +131,6 @@ export function makeGame({ life, sea, camera, canvas, query, now = Date.now }) {
     ripple(sea, p, time);
     if (!visit && waterTap(bucket, clock())) { const v = tapValue(s) * tapMult(buffs, clock()); earn(s, v); hud.floatText(e.clientX, e.clientY, `+${fmt(v)}`); renderIn = 0; }
   });
-  if (!coarse) canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hoverAt < 60) return; hoverAt = performance.now(); canvas.style.cursor = reachable(e.clientX, e.clientY) ? 'pointer' : ''; });
   life.splash = (p) => ripple(sea, p, time);
   addEventListener('visibilitychange', () => { if (document.hidden && !visit) persist(); });
   addEventListener('pagehide', () => { if (!visit) persist(); });
@@ -148,16 +147,11 @@ export function makeGame({ life, sea, camera, canvas, query, now = Date.now }) {
         const hrs = Math.floor(away.sec / 3600), min = Math.floor((away.sec % 3600) / 60);
         hud.dialog({ title: '留守中の恵み', body: `${hrs ? hrs + '時間' : ''}${min}分のあいだに ${fmt(away.shells)} シェルが集まりました。` });
       } else if (newShell) hud.dialog({ title: '貝を拾いました', body: `${visit.name || '名無し'}さんの島で「${shellOf(visit.id)}」を拾いました。図鑑に追加されました。` });
-      else if (!visit && mine.total === 0) hud.dialog({ title: 'ラグーン・リバイバルへようこそ', body: '寂れた潟湖を蘇らせましょう。\n水面をタップしてシェルを集め、施設を建てると、放っておいても恵みが増えていきます。\nカモメ・帆船・噴水が少しずつ戻ってきます。' });
+      else if (!visit && mine.total === 0) hud.dialog({ title: 'ラグーン・リバイバルへようこそ', body: '寂れた潟湖を蘇らせましょう。\n水面をタップしてシェルを集め、施設を建てると、放っておいても恵みが増えていきます。\nカモメ・帆船・噴水が少しずつ戻ってきます。\n景色の中の生き物や物も、タップすると反応するかもしれません。探してみてください。' });
     },
     update(t, dt) {
       time = t; const c = clock(), mult = incomeMult(buffs, c); if (!visit) tick(s, dt * mult);
       if ((renderIn -= dt) <= 0) { hud.render(s, mult); hud.setBuffs(activeBuffs(buffs, c)); renderIn = 0.25; }
-      // rings over what answers to a tap (a few of the nearest, one kind at a time)
-      if (!visit && hud.root.classList.contains('on')) { const seen = new Set(), pts = [];
-        for (const tg of all()) { if (!tg.ok || seen.has(tg.kind) || !ready(tg)) continue; const sp = screenOf(camera, canvas, tg.pos, tg.r); if (!sp) continue; seen.add(tg.kind); pts.push({ x: sp.x, y: sp.y, d: camera.position.distanceTo(tg.pos) }); }
-        hud.sparks(pts.sort((a, b) => a.d - b.d).slice(0, 6)); }
-      if (!visit && (saveIn -= dt) <= 0) { persist(); saveIn = 5; }
     },
   };
 }

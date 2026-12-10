@@ -39,8 +39,8 @@ export function makeHud({ visiting }) {
     const mid = h('span', 'lg-mid'); mid.append(nm, sub); b.append(ic, mid, cost, meter); list.append(b); rows.push({ b, nm, sub, cost, lvb, mb, f, i });
   });
   root.append(head, list);
-  const dock = h('div', 'lg-dock'), floatLayer = h('div', 'lg-floats'), chips = h('div', 'lg-chips'), sparkLayer = h('div', 'lg-floats');
-  document.body.append(root, dock, chips, sparkLayer, floatLayer);
+  const dock = h('div', 'lg-dock'), floatLayer = h('div', 'lg-floats'), chips = h('div', 'lg-chips');
+  document.body.append(root, dock, chips, floatLayer);
   // a round glass button in the dock (the first one made sits at the bottom)
   const btn = (label, ic, cls) => { const b = h('button', cls || ''); b.type = 'button'; b.innerHTML = icon(ic); b.setAttribute('aria-label', label); b.dataset.tip = label; b.title = label; dock.append(b); return b; };
   // "just the scenery": hides every panel (H key as well); the eye stays, faint
@@ -81,13 +81,6 @@ export function makeHud({ visiting }) {
     const key = list.map((b) => `${b.name}${Math.ceil(b.left)}`).join('|'); if (key === setBuffs.key) return; setBuffs.key = key;
     chips.replaceChildren(...list.map((b) => h('div', 'lg-chip', `${b.name} ${Math.ceil(b.left)}秒`)));
   }
-  // rings over what can be tapped: [{x, y}] in screen pixels, drawn with a pool of elements
-  const pool = [];
-  function sparks(pts) {
-    while (pool.length < pts.length) { const e = h('div', 'lg-spark'); sparkLayer.append(e); pool.push(e); }
-    pool.forEach((e, i) => { const p = pts[i]; e.style.display = p ? '' : 'none'; if (p) e.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; });
-  }
-
   function render(s, buffMult = 1) {
     title.textContent = (visiting ? `${s.name || '名無し'}さんの潟湖 · ` : (s.name ? `${s.name}の潟湖 · ` : '')) + titleOf(s.total);
     shells.textContent = visiting ? `累計 ${fmt(s.total)}` : fmt(s.shells);
@@ -103,5 +96,5 @@ export function makeHud({ visiting }) {
       r.b.setAttribute('aria-label', `${r.f.name} レベル${lv}${visiting ? '' : ` 価格 ${fmt(c)}`}`);
     }
   }
-  return { root, rows, btn, dialog, copy, floatText, render, setBuffs, sparks, setClean, show() { root.classList.add('on'); dock.classList.add('on'); } };
+  return { root, rows, btn, dialog, copy, floatText, render, setBuffs, setClean, show() { root.classList.add('on'); dock.classList.add('on'); } };
 }
