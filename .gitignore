@@ -14,6 +14,7 @@ public/models/world_lm.png
 # capture tools that need a private capture kit
 tools/*
 !tools/pack.mjs
+!tools/artifact.mjs
 .DS_Store
 .claude/
 dist-artifact
