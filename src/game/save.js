@@ -1,4 +1,4 @@
-import { newState, FACILITIES, STAMPS } from './state.js';
+import { newState, FACILITIES, STAMPS, CREATURES } from './state.js';
 const KEY = 'lagoon-revival-v1';
 
 const isId = (x) => typeof x === 'string' && /^[0-9a-z]{1,8}$/.test(x);
@@ -19,6 +19,7 @@ export function sanitize(o, now = Date.now()) {
   s.gifts = Array.isArray(o.gifts) ? o.gifts.filter((g) => typeof g === 'string' && g.length <= 24).slice(-200) : [];
   if (o.visits && typeof o.visits === 'object') for (const k of Object.keys(o.visits).slice(0, 300)) if (isId(k)) s.visits[k] = Math.floor(num(o.visits[k], 1e7));
   if (o.album && typeof o.album === 'object') for (const k of Object.keys(o.album).slice(0, 300)) if (isId(k)) s.album[k] = { n: text(o.album[k]?.n, 16), d: Math.floor(num(o.album[k]?.d, 1e7)) };
+  if (o.dex && typeof o.dex === 'object') for (const c of CREATURES) if (Object.prototype.hasOwnProperty.call(o.dex, c.id)) s.dex[c.id] = Math.floor(num(o.dex[c.id], 1e7));
   s.inbox = Array.isArray(o.inbox) ? o.inbox.slice(-50).map((m) => ({ from: text(m?.from, 16), msg: text(m?.msg, 20), stamp: stampOf(m?.stamp), day: Math.floor(num(m?.day, 1e7)) })) : [];
   return s;
 }

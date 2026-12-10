@@ -93,56 +93,84 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0a3fb0; }
   #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
   #c.drag { cursor: grabbing; }
-  #hint { position: fixed; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 14px; border-radius: 999px;
-    background: rgba(255, 255, 255, 0.92); color: #121225; font: 600 14px/1.2 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0.01em;
-    box-shadow: 0 6px 22px rgba(0, 20, 90, 0.28); pointer-events: none; opacity: 0; transition: opacity 0.6s; white-space: nowrap; }
+  /* Glass: one deep-teal frosted layer shared by every panel, so the menus sit in the scenery rather than on it */
+  :root { --gl-bg: rgba(6, 50, 62, 0.56); --gl-bg2: rgba(4, 36, 48, 0.5); --gl-line: rgba(255, 255, 255, 0.26); --gl-hi: rgba(255, 255, 255, 0.34); --gl-tx: #fff; --gl-sub: rgba(231, 249, 252, 0.82);
+    --gl-teal: #62e6d2; --gl-coral: #ff8a6b; --gl-serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif; --gl-sans: Inter, system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; }
+  .gl, #hint, #tour, #snd, .lg-dock button, .lg-chip, .lg-card { background: var(--gl-bg); color: var(--gl-tx); border: 1px solid var(--gl-line); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+    box-shadow: 0 8px 28px rgba(0, 24, 40, 0.28), inset 0 1px 0 var(--gl-hi); }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --gl-bg: rgba(6, 50, 62, 0.88); --gl-bg2: rgba(4, 36, 48, 0.9); } }
+  @media (prefers-reduced-transparency: reduce) { :root { --gl-bg: rgba(6, 50, 62, 0.94); --gl-bg2: rgba(4, 36, 48, 0.95); } .gl, #hint, #tour, #snd, .lg-dock button, .lg-chip, .lg-card { -webkit-backdrop-filter: none; backdrop-filter: none; } }
+  #hint { position: fixed; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 16px; border-radius: 999px;
+    font: 600 13px/1.2 var(--gl-sans); letter-spacing: 0.02em; pointer-events: none; opacity: 0; transition: opacity 0.6s; white-space: nowrap; max-width: calc(100vw - 150px); overflow: hidden; text-overflow: ellipsis; }
   #hint.on { opacity: 1; }
-  #tour { position: fixed; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); padding: 9px 16px 9px 13px; border: 0; border-radius: 999px; cursor: pointer;
-    background: rgba(255, 255, 255, 0.92); color: #121225; font: 700 14px/1.2 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0.01em;
-    box-shadow: 0 6px 22px rgba(0, 20, 90, 0.28); display: none; align-items: center; gap: 8px; -webkit-tap-highlight-color: transparent; }
+  #tour { position: fixed; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); padding: 9px 16px 9px 13px; cursor: pointer; border-radius: 999px;
+    font: 700 13px/1.2 var(--gl-sans); letter-spacing: 0.02em; display: none; align-items: center; gap: 8px; -webkit-tap-highlight-color: transparent; min-height: 44px; box-sizing: border-box; }
   #tour.ready { display: inline-flex; }
-  #tour:hover { background: #fff; }
-  #tour:focus-visible { outline: 3px solid #FF6A12; outline-offset: 2px; }
-  #tour i { width: 12px; height: 12px; display: block; background: #FF6A12; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  #tour:hover, #snd:hover, .lg-dock button:hover { background: rgba(10, 74, 90, 0.66); }
+  #tour:focus-visible, #snd:focus-visible { outline: 3px solid var(--gl-coral); outline-offset: 2px; }
+  #tour i { width: 12px; height: 12px; display: block; background: var(--gl-coral); clip-path: polygon(0 0, 100% 50%, 0 100%); }
   #tour[aria-pressed="true"] i { clip-path: polygon(0 0, 36% 0, 36% 100%, 0 100%, 0 0, 64% 0, 100% 0, 100% 100%, 64% 100%, 64% 0); }
-  #snd { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%;
-    background: rgba(255, 255, 255, 0.92); color: #121225; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.4s; box-shadow: 0 6px 22px rgba(0, 20, 90, 0.28); -webkit-tap-highlight-color: transparent; }
-  #snd.on { opacity: 1; pointer-events: auto; } #snd:hover { background: #fff; } #snd:focus-visible { outline: 3px solid #FF6A12; outline-offset: 2px; }
-  #snd .x { display: none; } #snd[aria-pressed="false"] .w { display: none; } #snd[aria-pressed="false"] .x { display: inline; } #snd[aria-pressed="false"] { color: #6a6f86; }
-  #copy { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); font: 700 12px/1 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    color: rgba(255, 255, 255, 0.92); text-shadow: 0 1px 3px rgba(0, 20, 70, 0.75), 0 0 10px rgba(0, 20, 70, 0.45); pointer-events: none; letter-spacing: 0.02em; }
-  /* Lagoon Revival (src/game): the idle game's panel */
-  #lg { position: fixed; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); width: min(330px, calc(100vw - 150px)); max-height: calc(100vh - 70px); overflow: auto;
-    background: rgba(255, 255, 255, 0.9); color: #121225; border-radius: 16px; box-shadow: 0 6px 22px rgba(0, 20, 90, 0.28); font: 500 13px/1.35 Inter, system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
-    opacity: 0; pointer-events: none; transition: opacity 0.4s; }
+  #snd { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%;
+    cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.4s; -webkit-tap-highlight-color: transparent; padding: 0; }
+  #snd.on { opacity: 1; pointer-events: auto; }
+  #snd .x { display: none; } #snd[aria-pressed="false"] .w { display: none; } #snd[aria-pressed="false"] .x { display: inline; } #snd[aria-pressed="false"] { color: var(--gl-sub); }
+  /* Lagoon Revival (src/game): status card, facilities, dock, chips, dialogs */
+  #lg { position: fixed; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); width: min(340px, calc(100vw - 150px)); max-height: calc(100vh - 28px); overflow: auto; border-radius: 20px;
+    background: var(--gl-bg); color: var(--gl-tx); border: 1px solid var(--gl-line); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: 0 10px 34px rgba(0, 24, 40, 0.3), inset 0 1px 0 var(--gl-hi);
+    font: 500 13px/1.35 var(--gl-sans); opacity: 0; pointer-events: none; transition: opacity 0.5s; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; text-shadow: 0 1px 2px rgba(0, 20, 30, 0.35); }
   #lg.on { opacity: 1; pointer-events: auto; }
-  .lg-head { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px 12px; }
-  .lg-title { grid-column: 1 / -1; font-weight: 700; font-size: 12px; color: #0a5a7a; }
-  .lg-shells { font-weight: 800; font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .lg-rate { grid-column: 1; color: #3d4560; font-variant-numeric: tabular-nums; }
-  .lg-toggle { grid-column: 2; grid-row: 2 / 4; align-self: center; }
-  .lg-list { border-top: 1px solid rgba(0, 30, 80, 0.1); padding: 6px; display: grid; gap: 4px; }
-  .lg-fac { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 8px; text-align: left; padding: 7px 8px; border: 0; border-radius: 10px; background: rgba(10, 90, 160, 0.07); color: inherit; font: inherit; cursor: pointer; }
-  .lg-fac:hover:not(:disabled) { background: rgba(10, 90, 160, 0.16); } .lg-fac:disabled { cursor: default; opacity: 0.6; } .lg-fac.lg-locked { opacity: 0.4; }
-  .lg-ic { font-size: 20px; text-align: center; } .lg-mid { display: grid; } .lg-nm { font-weight: 700; } .lg-sub { font-size: 11px; color: #4a5270; }
-  .lg-cost { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .lg-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 2px 2px; }
-  .lg-btn, .lg-toggle { border: 0; border-radius: 999px; padding: 7px 12px; background: #e8eef7; color: #121225; font-family: inherit; font-weight: 700; font-size: 12px; line-height: 1.2; cursor: pointer; }
-  .lg-btn:hover, .lg-toggle:hover { background: #dbe4f2; } .lg-main { background: #FF6A12; color: #fff; } .lg-main:hover { background: #e95d0b; }
-  #lg button:focus-visible, .lg-dlg button:focus-visible { outline: 3px solid #FF6A12; outline-offset: 2px; }
+  .lg-head { display: grid; grid-template-columns: 40px 1fr auto; gap: 0 10px; padding: 14px 14px 10px; align-items: center; }
+  .lg-drop { grid-row: 1 / 3; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.4), rgba(98,230,210,.28)); border: 1px solid var(--gl-line); }
+  .lg-shells { font: 800 25px/1.05 var(--gl-serif); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+  .lg-rate { color: var(--gl-sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .lg-title { grid-column: 1 / -1; margin-top: 8px; font: 700 12px/1.3 var(--gl-serif); color: var(--gl-teal); letter-spacing: 0.06em; }
+  .lg-green { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--gl-sub); }
+  .lg-green i { flex: 1; height: 5px; border-radius: 99px; background: rgba(255,255,255,.18); overflow: hidden; } .lg-green b { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #62e6d2, #b8f08a); transition: width .8s; }
+  .lg-toggle { grid-column: 3; grid-row: 1 / 3; }
+  .lg-list { border-top: 1px solid var(--gl-line); padding: 8px; display: grid; gap: 6px; }
+  .lg-fac { position: relative; display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border: 1px solid transparent; border-radius: 14px; background: var(--gl-bg2); color: inherit; font: inherit; cursor: pointer; min-height: 52px; overflow: hidden; text-shadow: inherit; }
+  .lg-fac:hover:not(:disabled) { border-color: var(--gl-line); background: rgba(10, 74, 90, 0.6); } .lg-fac:disabled { cursor: default; } .lg-fac:disabled:not(.lg-ready) { opacity: 0.62; } .lg-fac.lg-locked { opacity: 0.42 !important; }
+  .lg-fac.lg-ready { border-color: rgba(98, 230, 210, 0.55); box-shadow: 0 0 16px rgba(98, 230, 210, 0.28), inset 0 0 14px rgba(98, 230, 210, 0.12); }
+  .lg-ic { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,255,255,.12); color: var(--gl-teal); position: relative; }
+  .lg-ic svg { width: 24px; height: 24px; } .lg-lv { position: absolute; right: -5px; bottom: -5px; min-width: 20px; padding: 1px 4px; border-radius: 99px; background: var(--gl-coral); color: #3a0f06; font: 800 10px/1.4 var(--gl-sans); text-align: center; text-shadow: none; }
+  .lg-mid { display: grid; min-width: 0; } .lg-nm { font: 700 14px/1.25 var(--gl-serif); } .lg-sub { font-size: 11px; color: var(--gl-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lg-cost { font-weight: 800; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.14); }
+  .lg-ready .lg-cost { background: var(--gl-teal); color: #04323a; text-shadow: none; }
+  .lg-meter { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 2px; border-radius: 2px; background: rgba(255,255,255,.1); } .lg-meter b { display: block; height: 100%; background: var(--gl-coral); border-radius: 2px; }
+  .lg-btn, .lg-toggle { border: 1px solid var(--gl-line); border-radius: 999px; padding: 8px 14px; background: rgba(255,255,255,.14); color: #fff; font: 700 12px/1.2 var(--gl-sans); cursor: pointer; min-height: 36px; text-shadow: none; }
+  .lg-toggle { padding: 6px 12px; min-height: 30px; }
+  .lg-btn:hover, .lg-toggle:hover { background: rgba(255,255,255,.24); } .lg-main { background: var(--gl-coral); color: #3a0f06; border-color: transparent; } .lg-main:hover { background: #ff9d82; }
+  #lg button:focus-visible, .lg-dlg button:focus-visible, .lg-dock button:focus-visible { outline: 3px solid var(--gl-coral); outline-offset: 2px; }
+  .lg-dock { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 56px); display: flex; flex-direction: column-reverse; gap: 8px; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
+  .lg-dock.on { opacity: 1; pointer-events: auto; }
+  .lg-dock button { position: relative; width: 46px; height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .lg-dock button svg { width: 22px; height: 22px; }
+  .lg-dock button::after { content: attr(data-tip); position: absolute; right: 54px; top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 5px 10px; border-radius: 99px; background: rgba(4, 36, 48, 0.86); font: 700 12px/1 var(--gl-sans); opacity: 0; pointer-events: none; transition: opacity .15s; }
+  .lg-dock button:hover::after, .lg-dock button:focus-visible::after { opacity: 1; }
+  @media (max-height: 560px) { .lg-dock { flex-direction: row; right: 74px; bottom: max(18px, env(safe-area-inset-bottom)); } .lg-dock button::after { display: none; } }
+  .lg-chips { position: fixed; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; pointer-events: none; max-width: calc(100vw - 200px); }
+  .lg-chip { padding: 6px 12px; border-radius: 99px; font: 700 12px/1.2 var(--gl-sans); font-variant-numeric: tabular-nums; border-color: rgba(98, 230, 210, 0.6); }
+  .lg-spark { position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none; border: 2px solid rgba(255, 255, 255, 0.75); box-shadow: 0 0 12px rgba(255,255,255,.7), inset 0 0 8px rgba(255,255,255,.5); animation: lgPulse 1.8s ease-in-out infinite; will-change: transform; }
+  @keyframes lgPulse { 0%, 100% { opacity: .35; scale: .8; } 50% { opacity: .9; scale: 1.1; } }
   .lg-floats { position: fixed; inset: 0; pointer-events: none; }
-  .lg-float { position: fixed; transform: translate(-50%, -50%); color: #fff; font: 800 18px/1 Inter, system-ui, sans-serif; text-shadow: 0 1px 4px rgba(0, 20, 70, 0.8); animation: lgUp 1.1s ease-out forwards; }
-  @keyframes lgUp { to { transform: translate(-50%, -160%); opacity: 0; } }
-  .lg-dlg { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0, 15, 50, 0.35); z-index: 10; }
+  .lg-float { position: fixed; transform: translate(-50%, -50%); color: #fff; font: 800 18px/1 var(--gl-serif); text-shadow: 0 1px 4px rgba(0, 20, 40, 0.85), 0 0 10px rgba(0, 20, 40, 0.5); animation: lgUp 1.1s ease-out forwards; white-space: nowrap; }
+  @keyframes lgUp { to { transform: translate(-50%, -150%); opacity: 0; } }
+  .lg-dlg { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0, 20, 30, 0.3); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); z-index: 10; }
   .lg-dlg[hidden], .lg-list[hidden], .lg-field[hidden] { display: none; }
-  .lg-card { width: min(420px, calc(100vw - 32px)); background: #fff; color: #121225; border-radius: 16px; padding: 18px; box-shadow: 0 12px 40px rgba(0, 20, 90, 0.4); font: 500 14px/1.5 Inter, system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; display: grid; gap: 10px; }
-  .lg-dt { font-weight: 800; font-size: 16px; } .lg-db { white-space: pre-line; color: #3d4560; max-height: 42vh; overflow: auto; overflow-wrap: anywhere; }
+  .lg-card { width: min(430px, calc(100vw - 32px)); box-sizing: border-box; border-radius: 22px; padding: 20px; font: 500 14px/1.55 var(--gl-sans); display: grid; gap: 12px; background: rgba(6, 50, 62, 0.74); text-shadow: 0 1px 2px rgba(0, 20, 30, 0.3); }
+  .lg-dt { font: 800 18px/1.3 var(--gl-serif); letter-spacing: 0.04em; } .lg-db { white-space: pre-line; color: var(--gl-sub); max-height: 42vh; overflow: auto; overflow-wrap: anywhere; }
   .lg-choices { display: flex; flex-wrap: wrap; gap: 8px; } .lg-choices[hidden] { display: none; }
-  .lg-ch { width: 44px; height: 44px; border: 2px solid transparent; border-radius: 12px; background: #e8eef7; font-size: 22px; line-height: 1; cursor: pointer; }
-  .lg-ch.on { border-color: #FF6A12; background: #fff3ea; }
-  .lg-field { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; font: 12px/1.4 ui-monospace, monospace; border: 1px solid #c9d3e3; border-radius: 8px; padding: 8px; word-break: break-all; }
-  .lg-drow { display: flex; gap: 8px; justify-content: flex-end; }
-  @media (prefers-reduced-motion: reduce) { .lg-float { animation-duration: 0.01s; } }
+  .lg-ch { width: 46px; height: 46px; border: 2px solid transparent; border-radius: 14px; background: rgba(255,255,255,.14); font-size: 22px; line-height: 1; cursor: pointer; }
+  .lg-ch.on { border-color: var(--gl-coral); background: rgba(255, 138, 107, 0.28); }
+  .lg-field { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; font: 12px/1.4 ui-monospace, monospace; background: rgba(0, 20, 30, 0.45); color: #fff; border: 1px solid var(--gl-line); border-radius: 12px; padding: 10px; word-break: break-all; }
+  .lg-drow { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .lg-dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; } .lg-dex[hidden] { display: none; }
+  .lg-dc { padding: 8px 4px; border-radius: 14px; background: rgba(255,255,255,.1); text-align: center; font-size: 11px; line-height: 1.3; } .lg-dc b { display: block; font-size: 24px; line-height: 1.3; } .lg-dc.no { opacity: .45; filter: grayscale(1); }
+  body.lg-clean #lg, body.lg-clean .lg-dock button:not(.lg-eye), body.lg-clean #tour, body.lg-clean #snd, body.lg-clean #hint, body.lg-clean .lg-chips { opacity: 0 !important; pointer-events: none !important; }
+  body.lg-clean .lg-dock .lg-eye { opacity: .5; }
+  body.lg-clean .lg-dock button:not(.lg-eye) { visibility: hidden; }
+  @media (max-aspect-ratio: 4/5) { #lg { width: min(340px, calc(100vw - 28px)); } .lg-chips { top: auto; bottom: 84px; max-width: calc(100vw - 28px); } #tour { top: auto; bottom: max(18px, env(safe-area-inset-bottom)); right: 74px; } #hint { bottom: 90px; max-width: calc(100vw - 28px); } }
+  @media (prefers-reduced-motion: reduce) { .lg-float { animation-duration: 0.01s; } .lg-spark { animation: none; opacity: .8; } .lg-green b { transition: none; } }
 </style>
 </head>
 <body>
@@ -163,7 +191,7 @@
 </svg>
 <header class="lr-head"><div class="lr-sub">寂れた潟湖を、蘇らせよう</div><h1 class="lr-title">ラグーン・リバイバル</h1><div class="lr-en">Lagoon Revival</div></header>
 <div class="ta-in"><div class="ta-bar"><i></i></div><div class="ta-pct" aria-hidden="true">0%</div>
-<div class="lr-tips" aria-hidden="true"><span>水面をタップすると、シェルが集まります</span><span>閉じていても、最大8時間ぶん貯まります</span><span>島コードで、友達の潟湖を訪ねよう</span></div>
+<div class="lr-tips" aria-hidden="true"><span>水面をタップすると、シェルが集まります</span><span>閉じていても、最大6時間ぶん貯まります</span><span>島コードで、友達の潟湖を訪ねよう</span></div>
 <div class="ta-go"><button class="ta-enter" type="button">はじめる</button><button class="ta-quiet" type="button">音なしで入る</button><div class="lr-hint">Enter キーでも、音ありではじめられます</div></div>
 <div class="ta-msg" id="loadMsg"></div></div>
 <div class="ta-copy">Water World © 2026 Techartist (MIT) をもとにしたゲーム</div></div>
@@ -172,7 +200,6 @@
 <div id="hint">Drag to look around · scroll to move in</div>
 <button id="tour" type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Tour</span></button>
 <button id="snd" type="button" aria-label="Sound" aria-pressed="false" title="Sound is off"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="w" d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.8a7.4 7.4 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path class="x" d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
-<div id="copy">© 2026 Techartist</div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>
