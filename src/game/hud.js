@@ -1,6 +1,6 @@
 // The game's panel, in Japanese. Text goes in with textContent only: names come from other people's codes.
 // (The only innerHTML is for the icons below, which are fixed strings of this file.)
-import { FACILITIES, costOf, rateOf, totalRate, titleOf, natureOf, fmt } from './state.js';
+import { FACILITIES, costOf, rateOf, totalRate, titleOf, natureOf, fmt, softFmt, rateWords, follow } from './state.js';
 
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const P = {
@@ -20,6 +20,7 @@ const P = {
   name: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   eye: 'M2 12c3-5 7-7 10-7s7 2 10 7c-3 5-7 7-10 7S5 17 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  reset: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k]}"/></svg>`;
 const FAC_ICON = ['shell', 'coral', 'gull', 'boat', 'fountain', 'mill'];
@@ -81,10 +82,12 @@ export function makeHud({ visiting }) {
     const key = list.map((b) => `${b.name}${Math.ceil(b.left)}`).join('|'); if (key === setBuffs.key) return; setBuffs.key = key;
     chips.replaceChildren(...list.map((b) => h('div', 'lg-chip', `${b.name} ${Math.ceil(b.left)}秒`)));
   }
+  // the big number drifts toward the real one instead of jumping (called every frame)
+  let goal = 0, shown = 0, last = '';
+  function frame(dt) { shown = follow(shown, goal, dt); const t = softFmt(shown); if (t !== last) { last = t; shells.textContent = t; } }
   function render(s, buffMult = 1) {
     title.textContent = (visiting ? `${s.name || '名無し'}さんの潟湖 · ` : (s.name ? `${s.name}の潟湖 · ` : '')) + titleOf(s.total);
-    shells.textContent = visiting ? `累計 ${fmt(s.total)}` : fmt(s.shells);
-    rate.textContent = (visiting ? 'シェル' : 'シェル') + ` · 毎秒 +${fmt(totalRate(s) * buffMult)}`;
+    goal = visiting ? s.total : s.shells; const r = totalRate(s) * buffMult; rate.textContent = (visiting ? '累計 · ' : 'シェル · ') + rateWords(r); rate.classList.toggle('lg-flow', r > 0);
     gf.style.width = `${Math.round(natureOf(s) * 100)}%`; green.hidden = false;
     for (const r of rows) {
       const lv = s.lv[r.i], c = costOf(r.i, lv), can = !visiting && s.shells >= c;
@@ -96,5 +99,5 @@ export function makeHud({ visiting }) {
       r.b.setAttribute('aria-label', `${r.f.name} レベル${lv}${visiting ? '' : ` 価格 ${fmt(c)}`}`);
     }
   }
-  return { root, rows, btn, dialog, copy, floatText, render, setBuffs, setClean, show() { root.classList.add('on'); dock.classList.add('on'); } };
+  return { root, rows, btn, dialog, copy, floatText, render, frame, setBuffs, setClean, show() { root.classList.add('on'); dock.classList.add('on'); } };
 }

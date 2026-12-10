@@ -93,6 +93,10 @@ export function makeGame({ life, sea, camera, canvas, query, now = Date.now }) {
             hud.dialog({ title: '上書きして引き継ぎますか？', body: `今のデータは消え、${n.name || '名無し'}の潟湖 (累計 ${fmt(n.total)} シェル) に置き換わります。`, buttons: [{ label: '上書きする', main: true, run: () => {
               frozen = true; if (!save(n, now())) { frozen = false; bad('このブラウザには保存できませんでした。'); return; } location.reload(); } }, { label: 'やめる' }] }); });
         } }, { label: 'やめる' }] }); } }, { label: '閉じる' }] }));
+    hud.btn('初期化', 'reset').addEventListener('click', () => hud.dialog({ title: 'シェルの初期化', body: '「シェルだけ」は、持っているシェルを 0 に戻します。施設・図鑑・手紙・名前はそのままです。\n「すべて最初から」は、施設も図鑑も手紙も消えて、最初から遊びなおします。',
+      buttons: [{ label: 'シェルだけ 0 に', main: true, run: () => { s.shells = 0; persist(); renderIn = 0; } },
+        { label: 'すべて最初から', run: () => { later({ title: '本当に最初からにしますか？', body: 'もとには戻せません。', buttons: [{ label: '最初から', main: true, run: () => { const n = newState(now()); n.id = mine.id; n.name = mine.name; frozen = true; if (!save(n, now())) { frozen = false; return; } location.reload(); } }, { label: 'やめる' }] }); } },
+        { label: 'やめる' }] }));
     hud.btn('名前', 'name').addEventListener('click', () => hud.dialog({ title: '潟湖の名前', body: '共有したとき友達に見える名前です (16文字まで)。', field: s.name, readOnly: false,
       buttons: [{ label: '決定', main: true, run: (v) => { s.name = v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 16); persist(); renderIn = 0; } }, { label: 'やめる' }] }));
   }
@@ -150,7 +154,7 @@ export function makeGame({ life, sea, camera, canvas, query, now = Date.now }) {
       else if (!visit && mine.total === 0) hud.dialog({ title: 'ラグーン・リバイバルへようこそ', body: '寂れた潟湖を蘇らせましょう。\n水面をタップしてシェルを集め、施設を建てると、放っておいても恵みが増えていきます。\nカモメ・帆船・噴水が少しずつ戻ってきます。\n景色の中の生き物や物も、タップすると反応するかもしれません。探してみてください。' });
     },
     update(t, dt) {
-      time = t; const c = clock(), mult = incomeMult(buffs, c); if (!visit) tick(s, dt * mult);
+      hud.frame(dt); time = t; const c = clock(), mult = incomeMult(buffs, c); if (!visit) tick(s, dt * mult);
       if ((renderIn -= dt) <= 0) { hud.render(s, mult); hud.setBuffs(activeBuffs(buffs, c)); renderIn = 0.25; }
     },
   };

@@ -5,20 +5,20 @@ import { totalRate, natureOf } from './state.js';
 
 const lv = (i, n = 1) => (s) => s.lv[i] >= n;
 export const EFFECTS = {
-  palm:      { name: 'ヤシの実', sec: 20, min: 3, cd: 30, need: () => true },
-  gull:      { name: 'カモメ', sec: 15, min: 2, cd: 10, need: lv(2) },
+  palm:      { name: 'ヤシの実', sec: 20, min: 2, cd: 30, need: () => true },
+  gull:      { name: 'カモメ', sec: 15, min: 1, cd: 10, need: lv(2) },
   boat:      { name: '帆船', cd: 45, need: lv(3), buff: { id: 'wind', name: '追い風 ×1.25', income: 1.25, dur: 20 } },
   fountain:  { name: '噴水', cd: 40, need: lv(4), buff: { id: 'luck', name: '幸運の水 タップ×2', tap: 2, dur: 15 } },
   rainbow:   { name: '虹', cd: 60, need: () => true, buff: { id: 'rainbow', name: '虹の恵み ×1.15', income: 1.15, dur: 30 } },
-  butterfly: { name: '蝶', sec: 10, min: 2, cd: 20, need: () => true },
-  fish:      { name: '跳ねる魚', sec: 10, min: 2, cd: 15, need: () => true },
-  shell:     { name: '浜の貝', sec: 6, min: 1, cd: 60, need: lv(0) },
-  crab:      { name: '蟹', sec: 12, min: 2, cd: 40, need: () => true },
-  hermit:    { name: 'ヤドカリ', sec: 10, min: 2, cd: 40, need: lv(0) },
-  pearl:     { name: '真珠貝', sec: 40, min: 8, cd: 90, need: lv(1) },
+  butterfly: { name: '蝶', sec: 10, min: 1, cd: 20, need: () => true },
+  fish:      { name: '跳ねる魚', sec: 10, min: 1, cd: 15, need: () => true },
+  shell:     { name: '浜の貝', sec: 6, min: 0.5, cd: 60, need: lv(0) },
+  crab:      { name: '蟹', sec: 12, min: 1, cd: 40, need: () => true },
+  hermit:    { name: 'ヤドカリ', sec: 10, min: 1, cd: 40, need: lv(0) },
+  pearl:     { name: '真珠貝', sec: 40, min: 5, cd: 90, need: lv(1) },
   turtle:    { name: 'ウミガメ', cd: 90, need: (s) => natureOf(s) >= 0.3, buff: { id: 'slow', name: 'のんびりタイム ×1.2', income: 1.2, dur: 30 } },
-  egret:     { name: 'サギ', sec: 15, min: 3, cd: 60, need: (s) => natureOf(s) >= 0.3 },
-  dolphin:   { name: 'イルカ', sec: 120, min: 30, cd: 0, need: () => true },
+  egret:     { name: 'サギ', sec: 15, min: 2, cd: 60, need: (s) => natureOf(s) >= 0.3 },
+  dolphin:   { name: 'イルカ', sec: 120, min: 20, cd: 0, need: () => true },
 };
 export const unlocked = (kind, s) => !!EFFECTS[kind]?.need(s);
 export const reward = (kind, s) => { const e = EFFECTS[kind]; return e?.sec ? Math.max(e.min, totalRate(s) * e.sec) : 0; };
