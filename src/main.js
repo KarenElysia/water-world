@@ -8,6 +8,10 @@ import { LAYOUT, FEET, makeDepthMap, makeBarGeometry, seaDepth } from './world.j
 import { loadWorld } from './stone.js';
 import { makeLife } from './life.js';
 import { makePost } from './post.js';
+import { makeGame } from './game/index.js';
+import { makeNature } from './nature.js';
+import { makeAnimals } from './animals.js';
+import { natureOf } from './game/state.js';
 
 const Q = new URLSearchParams(location.search);
 const num = (k, d) => (Q.has(k) && Q.get(k) !== '' && !Number.isNaN(Number(Q.get(k))) ? Number(Q.get(k)) : d);
@@ -41,8 +45,14 @@ async function start() {
 
   const world = await loadWorld({ scene, sea, renderer, sunDir, sunColor, onProgress: (f) => loader.progress(0.55 + 0.35 * f), skip: Q.has('nomodels') });
   const life = makeLife({ scene, sea, waves, world, sunDir });
+  const game = Q.has('nogame') ? null : makeGame({ life, sea, camera, canvas, query: Q });
+  // the green and the animals (?nonature leaves them out); how much follows the game's facility levels
+  const nature = Q.has('nonature') ? null : makeNature({ scene, waves, life }), animals = Q.has('nonature') ? null : makeAnimals({ scene, waves, life });
+  if (game) game.ctx.providers.push(...[nature, animals].filter(Boolean));
+  const greenery = (t, dt) => { const st = game ? game.state : { lv: [0, 0, 0, 0, 0, 0] }, n = game ? natureOf(st) : 0; nature?.update(t, dt, camera, n, st.lv); animals?.update(t, dt, camera, n, st.lv); };
   loader.progress(0.92);
   const sound = makeSound({ camera, layout: LAYOUT, fallFoot: life.fall.foot || null, fallHeight: ((LAYOUT.islets || []).find((q) => q.fall) || {}).H || 0 });
+  if (game) game.ctx.sound = sound;
   await new Promise((r) => setTimeout(r, 30)); sound.prepare();        // (the pause lets the bar paint first)
   const snd = document.getElementById('snd');
   const showSound = () => { snd.setAttribute('aria-pressed', String(!sound.muted)); snd.title = sound.muted ? 'Sound is off' : 'Sound is on'; };
@@ -168,7 +178,7 @@ async function start() {
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (tour.on) setTour(false); view.dist = clamp(view.dist * Math.exp(e.deltaY * 0.0012), lim().dist); hintOff(); }, { passive: false });
   addEventListener('blur', () => { ptrs.clear(); pinch = 0; canvas.classList.remove('drag'); });
-  addEventListener('keydown', (e) => { const s = e.shiftKey ? 3 : 1, LIM = lim();
+  addEventListener('keydown', (e) => { if (e.target.closest?.('textarea, input, .lg-dlg')) return; const s = e.shiftKey ? 3 : 1, LIM = lim();
     if (e.key === 't' || e.key === 'T') { setTour(!tour.on); hintOff(); return; }
     if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey) { sound.setMuted(!sound.muted); showSound(); return; }
     if (/^Arrow|^[-+=]$/.test(e.key) && tour.on) setTour(false);
@@ -181,7 +191,7 @@ async function start() {
   const fixedT = Q.has('t') ? num('t', 0) : null;
   const hide = [sea.floor, sea.surface, sky.dome, clouds, barSand, ...world.hideInMirror];
   let frames = 0, tPrev = 0, entered = false, waitN = 0;
-  const api = { view, sea, waves, world, life, grade, post, quality, renderer, scene, camera, time: 0, frames: 0, stepTo: null, seaDepth, LIM, tour, setTour, sound };
+  const api = { view, sea, waves, world, life, nature, animals, grade, post, quality, renderer, scene, camera, time: 0, frames: 0, stepTo: null, seaDepth, LIM, tour, setTour, sound, game };
   window.__world = api;
 
   function frame(ts) {
@@ -199,16 +209,16 @@ async function start() {
 
     if (!ptrs.size) { view.az = clamp(view.az + view.vaz, lim().az); view.el = clamp(view.el + view.vel, lim().el); view.vaz *= 0.9; view.vel *= 0.9; }
     placeCamera(t, entered ? dt : 0);
-    if (entered) sound.update(t);
+    if (entered) { sound.update(t); if (game) game.update(t, dt); }
     waves.update(t);
-    life.update(t, dt, camera);
+    life.update(t, dt, camera); greenery(t, dt);
     world.update(t, camera);
     clouds.userData.update(t); sea.shared.uPanoRot.value = cloudRing.state.drift;
     { let on = 0; for (const q of sea.shared.uRip.value) if (q.w > 0 && t - q.z < 6.5 && t >= q.z) on = 1; sea.shared.uRipOn.value = on; }
     sea.update(scene, camera, t, hide);
     post.render(scene, camera);
     frames++; api.frames = frames;
-    if (frames === 3) loader.ready((withSound) => { sound.setMuted(!withSound); showSound(); entered = true; syncUI(); tourBtn.classList.add('ready'); snd.classList.add('on'); hintTimer = setTimeout(() => hint.classList.add('on'), 1600); setTimeout(hintOff, 9000); });
+    if (frames === 3) loader.ready((withSound) => { sound.setMuted(!withSound); showSound(); entered = true; syncUI(); tourBtn.classList.add('ready'); snd.classList.add('on'); if (game) game.show(); hintTimer = setTimeout(() => hint.classList.add('on'), 1600); setTimeout(hintOff, 9000); });
   }
   renderer.setAnimationLoop(frame);
 

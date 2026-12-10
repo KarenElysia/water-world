@@ -54,6 +54,9 @@ export function makeSound({ camera, layout, fallFoot, fallHeight }) {
     src.start(ctx.currentTime + 0.02); log.push({ name, i, gain: +gain.toFixed(3), pan: +h.pan.toFixed(2) }); if (log.length > 400) log.splice(0, 100);
   }
 
+  // a sound on cue (the game's taps): name is one of the bank's, pos where it comes from
+  function play(name, pos, gain = 0.8, rate = 1) { if (!ctx || !L || muted || !L.shots[name]) return; shot(name, pos, gain, rate); }
+
   // once a frame: t is the scene's time
   function update(t) {
     if (!ctx || !L) return;
@@ -89,5 +92,5 @@ export function makeSound({ camera, layout, fallFoot, fallHeight }) {
   function setMuted(m) { muted = m; if (!m) { if (!ensure()) return; if (ctx.state === 'suspended' && ctx.resume) Promise.resolve(ctx.resume()).catch(() => {}); } if (master) master.gain.setTargetAtTime(m ? 0 : LEVEL, ctx.currentTime, 0.05); }
   // phones and tabs put the sound to sleep when the page is hidden; wake it when it comes back
   document.addEventListener('visibilitychange', () => { if (!ctx || !ctx.suspend) return; if (document.hidden) ctx.suspend(); else if (!muted) ctx.resume(); });
-  return { update, prepare, setMuted, get muted() { return muted; }, get started() { return !!ctx; }, log, get levels() { return L ? Object.fromEntries(['sea', 'fall', 'fall2', 'fountain', 'rustle'].map((k) => [k, +L[k].gain.gain.value.toFixed(3)])) : null; } };
+  return { update, prepare, play, setMuted, get muted() { return muted; }, get started() { return !!ctx; }, log, get levels() { return L ? Object.fromEntries(['sea', 'fall', 'fall2', 'fountain', 'rustle'].map((k) => [k, +L[k].gain.gain.value.toFixed(3)])) : null; } };
 }
