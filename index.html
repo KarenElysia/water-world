@@ -98,6 +98,9 @@
     --gl-teal: #62e6d2; --gl-coral: #ff8a6b; --gl-serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif; --gl-sans: Inter, system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; }
   .gl, #hint, #tour, #snd, .lg-dock button, .lg-chip, .lg-card { background: var(--gl-bg); color: var(--gl-tx); border: 1px solid var(--gl-line); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
     box-shadow: 0 8px 28px rgba(0, 24, 40, 0.28), inset 0 1px 0 var(--gl-hi); }
+  /* phones: plain see-through panels. The scene repaints every frame, so a blurred backdrop would be blurred again every frame */
+  @media (pointer: coarse) { :root { --gl-bg: rgba(6, 50, 62, 0.74); --gl-bg2: rgba(4, 36, 48, 0.6); }
+    .gl, #hint, #tour, #snd, .lg-dock button, .lg-chip, .lg-card, #lg, .lg-dlg { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --gl-bg: rgba(6, 50, 62, 0.88); --gl-bg2: rgba(4, 36, 48, 0.9); } }
   @media (prefers-reduced-transparency: reduce) { :root { --gl-bg: rgba(6, 50, 62, 0.94); --gl-bg2: rgba(4, 36, 48, 0.95); } .gl, #hint, #tour, #snd, .lg-dock button, .lg-chip, .lg-card { -webkit-backdrop-filter: none; backdrop-filter: none; } }
   #hint { position: fixed; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 16px; border-radius: 999px;

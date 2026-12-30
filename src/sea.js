@@ -101,7 +101,11 @@ export function makeSea(renderer, { sunDir, sunColor, waves, depthMap }) {
   // whatever is under the water is moved up to where its sunbeam left the surface, so its shadow falls where the bent beam does
   const silhouette = new THREE.ShaderMaterial({
     uniforms: { uSunDir: { value: sunDir }, uDepth: { value: depthMap.tex }, uDepthBox: { value: depthMap.box } }, side: THREE.DoubleSide,
-    vertexShader: /* glsl */ `uniform vec3 uSunDir; varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
+    vertexShader: /* glsl */ `uniform vec3 uSunDir; varying vec3 vW; void main(){ vec4 w = vec4(position, 1.0);
+      #ifdef USE_INSTANCING
+        w = instanceMatrix * w;
+      #endif
+      w = modelMatrix * w; vW = w.xyz;
       if (w.y < 0.0) { vec3 Lw = normalize(-refract(-uSunDir, vec3(0.0, 1.0, 0.0), 0.75)); w.xz += Lw.xz / Lw.y * (-w.y); w.y = 0.0; }
       gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `uniform sampler2D uDepth; uniform vec4 uDepthBox; varying vec3 vW;
@@ -336,9 +340,10 @@ export function makeSea(renderer, { sunDir, sunColor, waves, depthMap }) {
 
   const v3a = new THREE.Vector3(), v3b = new THREE.Vector3(), v3c = new THREE.Vector3(), rot = new THREE.Matrix4();
   const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-  const clear = new THREE.Color(); let sheetAge = 0;
+  const clear = new THREE.Color(); let sheetAge = 0, mirrorAge = 0;
 
-  function setSize(w, h) { reflRT.setSize(Math.max(2, Math.round(w / 2)), Math.max(2, Math.round(h / 2))); }
+  function setSize(w, h) { reflRT.setSize(Math.max(2, Math.round(w / 2)), Math.max(2, Math.round(h / 2))); mirrorAge = 0; }
+  const refresh = () => { sheetAge = mirrorAge = 0; };
 
   // one frame's off-screen work. `scene` holds everything; `hide` are the things the mirror and the sheet must not draw
   function update(scene, camera, t, hide, hooks = {}) {
@@ -349,15 +354,18 @@ export function makeSea(renderer, { sunDir, sunColor, waves, depthMap }) {
     const bg = scene.background; scene.background = null;
 
     // 1. shadow sheet (layer 1 = whatever stands in or floats on the water). Only the boats move, and slowly, so
-    //    the sheet is drawn again every sixth frame
+    //    the sheet is drawn again every twelfth frame
     const sm = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
-    if (sheetAge++ % 6 === 0) {
+    if (sheetAge++ % 12 === 0) {
       scene.overrideMaterial = silhouette;
       renderer.setClearColor(0xffffff, 1); renderer.setRenderTarget(shadowRT); renderer.clear(); renderer.render(scene, shadowCam);
       scene.overrideMaterial = null;
     }
 
-    // 2. mirror image about the water plane
+    // 2. mirror image about the water plane. A slow machine draws it every other frame (mirrorEvery); its matrix is kept with it, so the
+    //    older picture still lands in the right place
+    if (mirrorAge++ % (update.mirrorEvery || 1) === 0) {
+    const tiny = (update.tiny || []).filter((o) => o.visible); tiny.forEach((o) => { o.visible = false; });   // cast a shadow, but too small to be seen mirrored
     v3a.copy(camera.position); v3a.y = -v3a.y;
     rot.extractRotation(camera.matrixWorld);
     v3b.set(0, 0, -1).applyMatrix4(rot).add(camera.position); v3b.y = -v3b.y; // mirrored look-at point
@@ -369,11 +377,13 @@ export function makeSea(renderer, { sunDir, sunColor, waves, depthMap }) {
     renderer.clippingPlanes = clipPlane; shared.uMirror.value = 1; if (hooks.beforeMirror) hooks.beforeMirror();
     renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, reflCam);
     renderer.clippingPlanes = []; shared.uMirror.value = 0; if (hooks.afterMirror) hooks.afterMirror();
+    tiny.forEach((o) => { o.visible = true; });
+    }
 
     renderer.shadowMap.autoUpdate = sm;
     scene.background = bg; hide.forEach((o, i) => { o.visible = vis[i]; });
     renderer.setRenderTarget(prev); renderer.setClearColor(clear, prevA);
   }
 
-  return { floor, surface, floorMat, sandMat, surfMat, shared, update, setSize, shadowCam, shadowRT, reflRT };
+  return { floor, surface, floorMat, sandMat, surfMat, shared, update, refresh, setSize, shadowCam, shadowRT, reflRT };
 }

@@ -1,6 +1,6 @@
 // The green of the lagoon: grass and flowers on the rock tops and the sand islet, lily pads, butterflies, a jumping fish, shells on the beach,
 // drifting petals. How much of it there is follows the island's "greenness" n (0..1, from the facility levels); a little is always there.
-// Everything is instanced (a handful of draw calls) and is also drawn into the water's mirror (layer 1). ?nonature leaves it out.
+// Everything is instanced (a handful of draw calls); only the lily pads, the lotus and the fish are also drawn into the water's mirror. ?nonature leaves it out.
 import * as THREE from 'three';
 import { LAYOUT as L, ISLE, seaDepth } from './world.js';
 import { rng } from './life.js';
@@ -70,9 +70,9 @@ export function makeNature({ scene, waves, life }) {
     pData.push({ x, z, s: 0.7 + rnd() * 0.8, r: rnd() * 6.28, f: rnd() < 0.45, c: PETAL[Math.floor(rnd() * 2)] });
   }
   pData.forEach((d, i) => lotus.setColorAt(i, d.c));
-  const lilies = (t) => { let nl = 0; pData.forEach((d, i) => {
+  const lilies = (t) => { let nl = 0; for (let i = 0; i < pads.count; i++) { const d = pData[i];
     waves.sample(d.x, d.z, t, sh); E.set(sh.sz * 0.6, d.r, -sh.sx * 0.6); Q.setFromEuler(E); P.set(d.x, sh.h * 0.9 + 0.03, d.z); M4.compose(P, Q, S.set(d.s, d.s, d.s)); pads.setMatrixAt(i, M4);
-    if (d.f) { P.y += 0.01; M4.compose(P, Q, S.set(d.s, d.s * (0.9 + 0.1 * Math.sin(t * 0.8 + d.r)), d.s)); lotus.setMatrixAt(nl++, M4); } });
+    if (d.f) { P.y += 0.01; M4.compose(P, Q, S.set(d.s, d.s * (0.9 + 0.1 * Math.sin(t * 0.8 + d.r)), d.s)); lotus.setMatrixAt(nl++, M4); } }
     pads.instanceMatrix.needsUpdate = lotus.instanceMatrix.needsUpdate = true; return nl; };
 
   // ---- butterflies: two wings each, circling a patch of flowers ----
@@ -99,7 +99,7 @@ export function makeNature({ scene, waves, life }) {
 
   // ---- a fish that jumps now and then ----
   const fishG = merge([{ g: new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.32, 0.3), color: [0.78, 0.85, 0.92] }, { g: new THREE.ConeGeometry(0.2, 0.4, 4).rotateZ(Math.PI / 2).translate(-0.62, 0, 0).scale(1, 1.3, 0.4), color: [1, 0.6, 0.3] }]);
-  const fishes = [0, 1, 2].map((i) => { const m = new THREE.Mesh(fishG, mat({ roughness: 0.3, metalness: 0.3 })); m.visible = false; m.layers.enable(1); m.frustumCulled = false; scene.add(m);
+  const fishM = mat({ roughness: 0.3, metalness: 0.3 }), fishes = [0, 1, 2].map((i) => { const m = new THREE.Mesh(fishG, fishM); m.visible = false; m.layers.enable(1); m.frustumCulled = false; scene.add(m);
     const f = { m, wait: 2 + i * 3, t0: -1, a: V(0, 0, 0), b: V(0, 0, 0), pos: m.position, air: false };
     targets.push({ kind: 'fish', key: 'fish' + i, pos: m.position, r: 1.4, get ok() { return f.air; }, tap() {} }); return f; });
   const JUMP = 1.5;
@@ -116,7 +116,9 @@ export function makeNature({ scene, waves, life }) {
   const sTargets = [], NS = 16, shells = inst(shellG, mat({ roughness: 0.4 }), NS), sData = [], SC = [0xffd9c7, 0xfff1b8, 0xe8d8ff, 0xffc0d0].map((h) => new THREE.Color(h));
   for (let i = 0; i < NS; i++) { const p = isleSpot(rnd, 0.95, 0.15); p.y += 0.04; const d = { p, hide: -1, r: rnd() * 6, c: SC[i % 4] }; sData.push(d); shells.setColorAt(i, d.c);
     const tg = { kind: 'shell', key: 'shell' + i, pos: p, r: 0.7, ok: false, tap(t) { d.hide = t + 60; } }; targets.push(tg); sTargets.push(tg); }
-  const placeShells = (t, cnt) => { sData.forEach((d, i) => { const on = i < cnt && t > d.hide; sTargets[i].ok = on; E.set(0, d.r, 0); Q.setFromEuler(E); M4.compose(d.p, Q, on ? S.set(1, 1, 1) : S.set(0, 0, 0)); shells.setMatrixAt(i, M4); }); shells.instanceMatrix.needsUpdate = true; };
+  let laid = '';
+  const placeShells = (t, cnt) => { const now = sData.map((d, i) => (i < cnt && t > d.hide ? 1 : 0)).join(''); if (now === laid) return; laid = now;   // they lie still: write only when one comes or goes
+    sData.forEach((d, i) => { const on = i < cnt && t > d.hide; sTargets[i].ok = on; E.set(0, d.r, 0); Q.setFromEuler(E); M4.compose(d.p, Q, on ? S.set(1, 1, 1) : S.set(0, 0, 0)); shells.setMatrixAt(i, M4); }); shells.instanceMatrix.needsUpdate = true; };
 
   // ---- petals drifting by the camera ----
   const petalG = merge([{ g: new THREE.CircleGeometry(0.07, 5), color: [1, 1, 1] }]);
@@ -126,10 +128,10 @@ export function makeNature({ scene, waves, life }) {
     const x = cam.x + (w(d.x + t * 0.004 * d.v) - 0.5) * 70, z = cam.z + (w(d.z - t * 0.006 * d.v) - 0.5) * 70, y = cam.y - 4 + (w(d.y - t * 0.012 * d.v)) * 22;
     E.set(t * d.v + d.ph, t * 0.7 + d.ph, 0); Q.setFromEuler(E); M4.compose(P.set(x + Math.sin(t * 0.8 + d.ph) * 1.5, y, z), Q, S.set(1, 1, 1)); petals.setMatrixAt(i, M4); }); petals.instanceMatrix.needsUpdate = true; };
 
-  const group = new THREE.Group(); group.add(grass, flowers, pads, lotus, wings, shells, petals); scene.add(group);
+  const group = new THREE.Group(), small = new THREE.Group(); small.add(grass, flowers, wings, shells, petals); group.add(small, pads, lotus); scene.add(group);
   const cur = { g: 0, f: 0, p: 0, b: 0 };
   return {
-    group, targets, bf, fishes,
+    group, small, targets, bf, fishes,
     // n: greenness 0..1; lv: the facility levels (shells follow 貝拾い)
     update(t, dt, camera, n, lv) {
       time.value = t; const want = BASE + (1 - BASE) * n, ease = Math.min(1, dt * 1.2);
