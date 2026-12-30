@@ -27,6 +27,21 @@ The sea is one flat sheet. There is no mesh for the sand under it.
 - **Sound with no audio files** (`src/sound-bank.js`, `src/sound.js`): the waterfall, slow laps against the stone, a fountain, palm rustle, wind chimes under the pavilions, small birds and gulls, all synthesised with Web Audio. Every sound follows the camera: the waterfall grows from a far murmur to a roar as you come close, and laps come from the nearest wall or rock.
 - **The tour** (`src/main.js`): a closed path through the lagoon with stops at the pavilions, the waterfall, the arch, the boulders and the coral.
 
+## 放置ゲーム「ラグーン・リバイバル」
+
+このフォークでは潟湖が放置ゲームになっています（企画書: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md)）。
+
+- 施設がシェルを生み、閉じている間も収入の 35% が最大 6 時間ぶん貯まります。水面をタップしても少し集まります。
+- 施設を育てると、カモメ・帆船・噴水が潟湖に戻ってきます。
+- 景色の中のもの（ヤシ・カモメ・帆船・噴水・滝の虹・蝶・魚・蟹・ヤドカリ・真珠貝・ウミガメ・サギ・イルカ）をタップすると反応して、シェルや一時的なボーナスがもらえます。出会った生き物は図鑑に載ります。
+- 施設を育てると島の緑が増え、草花・蓮・動物が増えていきます。「景色だけ見る」（`H` キー）でメニューを隠せます。
+- 「島を共有」で島コード（または URL）を友達に送ると、友達は「友達の島へ」に貼り付けてあなたの潟湖を見に来られます。
+- 訪問者は一言とスタンプを添えた「ボトルメール」のコードを作って送り返せます。受け取った側（届いた手紙に残ります）も送った側もシェルがもらえます。訪ねた島の貝は「貝のアルバム」に集まります。
+- 「引き継ぎ」でセーブ全体をコードにして、別の端末やブラウザへ移せます。
+- 保存はブラウザ内（localStorage）だけ。サーバーは使いません。
+- 読み込み画面もゲーム用のタイトル画面になっています（進み具合に合わせて、夕暮れの廃墟が昼の潟湖に変わります）。
+- `?nogame` で元のシーンだけを表示します。
+
 ## Run it
 
 ```

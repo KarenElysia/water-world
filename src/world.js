@@ -31,6 +31,13 @@ for (const I of L.islets) {
   else FEET.push({ x: I.x, z: I.z, R: I.R, H: I.H, big: I.kind === 'stack' ? 1 : 0 });
 }
 
+// a small sand islet on the spit at the front right: the game's beach (grass, shells, crabs, a heron). Not in layout.json (Blender does not build it).
+export const ISLE = { x: 74, z: 25, rx: 15, rz: 5.2, turn: 0.12, top: 0.95 };
+function isleHeight(x, z) {
+  const I = ISLE, c = Math.cos(I.turn), s = Math.sin(I.turn), lx = (x - I.x) * c + (z - I.z) * s, lz = -(x - I.x) * s + (z - I.z) * c;
+  const a = Math.atan2(lz / I.rz, lx / I.rx), r = Math.hypot(lx / I.rx, lz / I.rz) / (1 + 0.08 * Math.sin(a * 3 + 0.5) + 0.05 * Math.sin(a * 5 + 1.7));
+  return r < 1 ? I.top * Math.pow(Math.cos((r * Math.PI) / 2), 1.2) + 0.02 : -(0.03 + 5 * Math.pow(r - 1, 1.25));
+}
 function barHeight(x, z) { // the far sand bar: > 0 above the water
   const B = L.bar, c = Math.cos(B.turn), s = Math.sin(B.turn), lx = (x - B.x) * c + (z - B.z) * s, lz = -(x - B.x) * s + (z - B.z) * c;
   const bend = lz - 0.0045 * lx * lx + 6; // a crescent, horns toward the viewer
@@ -65,6 +72,7 @@ export function seaDepth(x, z) {
     if (want < d) d += (want - d) * k * k; }
   // the far bar
   const bh = barHeight(x, z); if (bh > -9) { const bd = -bh, h = Math.min(1, Math.max(0, 0.5 + (0.5 * (d - bd)) / 2.0)); d = d + (bd - d) * h - 2.0 * h * (1 - h); }
+  { const ih = isleHeight(x, z); if (ih > -2) { const id = -ih, h = Math.min(1, Math.max(0, 0.5 + (0.5 * (d - id)) / 1.2)); d = d + (id - d) * h - 1.2 * h * (1 - h); } }
   return d;
 }
 
@@ -98,7 +106,7 @@ function drySand(x0, x1, z0, z1, step) {
 }
 export function makeBarGeometry() {
   const B = L.bar, R = Math.max(B.rx, B.rz) * 1.35, K = L.bank;
-  const parts = [drySand(B.x - R, B.x + R, B.z - R, B.z + R, (2 * R) / 150), drySand(K.x - K.r - 12, K.x + K.r + 12, K.z - K.r - 12, K.z + 4, 0.8)];
+  const parts = [drySand(B.x - R, B.x + R, B.z - R, B.z + R, (2 * R) / 150), drySand(K.x - K.r - 12, K.x + K.r + 12, K.z - K.r - 12, K.z + 4, 0.8), drySand(ISLE.x - ISLE.rx - 8, ISLE.x + ISLE.rx + 8, ISLE.z - ISLE.rz - 8, ISLE.z + ISLE.rz + 8, 0.5)];
   const pos = [], idx = [];
   for (const p of parts) { const o = pos.length / 3; for (const v of p.pos) pos.push(v); for (const i of p.idx) idx.push(i + o); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);

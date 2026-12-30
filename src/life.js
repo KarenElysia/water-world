@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { LAYOUT as L, seaDepth } from './world.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // ---------- sailboats: the models come from Blender with their colours; the page lights them ----------
 function makeBoats(scene, world, waves) {
@@ -27,7 +27,7 @@ function makeBoats(scene, world, waves) {
     const g = new THREE.Group(); g.add(mesh); g.scale.setScalar(r.size); scene.add(g);
     // length of the oval, to turn metres into its angle
     let len = 0; { let px = r.rx, pz = 0; for (let i = 1; i <= 64; i++) { const a = (i / 64) * Math.PI * 2, x = r.rx * Math.cos(a), z = r.rz * Math.sin(a); len += Math.hypot(x - px, z - pz); px = x; pz = z; } }
-    boats.push({ r, g, a: r.at, len, yaw: 0, roll: 0 });
+    boats.push({ r, g, a: r.at, len, yaw: 0, roll: 0, boost: 0 });
   }
   const c = Math.cos, s = Math.sin;
   function at(r, a, out) { const x = r.rx * c(a), z = r.rz * s(a); out.set(r.cx + x * c(r.turn) - z * s(r.turn), 0, r.cz + x * s(r.turn) + z * c(r.turn)); return out; }
@@ -37,7 +37,7 @@ function makeBoats(scene, world, waves) {
       const r = b.r, da = 0.01;
       at(r, b.a, p); at(r, b.a + da * r.dir, q);
       const step = q.distanceTo(p) / da;                       // metres per radian here: slower round the ends
-      b.a += (r.dir * r.speed * dt) / Math.max(step, 1e-3) * (0.55 + 0.45 * Math.min(1, step / (b.len / 6.283)));
+      b.a += (r.dir * r.speed * (t < b.boost ? 2.4 : 1) * dt) / Math.max(step, 1e-3) * (0.55 + 0.45 * Math.min(1, step / (b.len / 6.283)));
       at(r, b.a, p); at(r, b.a + da * r.dir, q);
       const yaw = Math.atan2(-(q.z - p.z), q.x - p.x);         // the bow is the model's +x
       let turn = yaw - b.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); b.yaw = first ? yaw : b.yaw + turn * Math.min(1, dt * 2.5);
@@ -236,16 +236,18 @@ function trunk(pts, r0, r1) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return g.toNonIndexed();
 }
-function cat(list) {
+export function cat(list) {
   const n = list.reduce((s, g) => s + g.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3); let o = 0;
   for (const g of list) { if (!g.attributes.normal) g.computeVertexNormals(); P.set(g.attributes.position.array, o); N.set(g.attributes.normal.array, o); o += g.attributes.position.count * 3; }
   const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return out;
 }
 function makeBar(scene) {
+  const crowns = [];
   const B = L.bar, rnd = rng(11), trunks = [], leaves = [], bushes = [], cs = Math.cos(B.turn), sn = Math.sin(B.turn);
   function palm(x, y, z, h, lean, k, turn = 0) {
     const lx = Math.cos(turn) * lean, lz = Math.sin(turn) * lean, top = V(lx * h * 0.35, h, lz * h * 0.35), fat = Math.min(1, h / 12);
     const tg = trunk([V(0, -0.6, 0), V(lx * h * 0.02, h * 0.3, lz * h * 0.02), V(lx * h * 0.14, h * 0.68, lz * h * 0.14), top], 0.36 * fat, 0.19 * fat); tg.translate(x, y, z); trunks.push(tg);
+    crowns.push({ pos: V(x + top.x, y + top.y, z + top.z), size: fat });
     const nut = new THREE.IcosahedronGeometry(0.5 * fat, 1); nut.deleteAttribute('uv'); nut.translate(x + top.x, y + top.y - 0.1, z + top.z); trunks.push(nut);
     for (let i = 0; i < 12; i++) {
       const g = frond((4.4 + 1.6 * rnd()) * (0.45 + 0.55 * fat), (0.8 + 0.25 * rnd()) * (0.5 + 0.5 * fat), 0.75 + 0.35 * (i % 3) + 0.3 * rnd(), rnd);
@@ -286,7 +288,7 @@ function makeBar(scene) {
   if (bushes.length) g.add(new THREE.Mesh(cat(bushes), new THREE.MeshStandardMaterial({ color: 0x1f7a2c, roughness: 0.9 })));
   g.traverse((o) => { o.frustumCulled = false; });
   scene.add(g);
-  return { group: g, sway };
+  return { group: g, sway, crowns };
 }
 
 // ---------- gulls: a few white birds wheeling over the tower ----------
@@ -294,15 +296,19 @@ function makeGulls(scene) {
   const N = 11, rnd = rng(3), birds = [];
   const pos = new Float32Array(N * 18 * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 1.15, 1.12), side: THREE.DoubleSide })); mesh.frustumCulled = false; scene.add(mesh);
-  for (let i = 0; i < N; i++) birds.push({ cx: i < 6 ? 30 + rnd() * 50 : 20 + rnd() * 60, cz: i < 6 ? -30 + rnd() * 28 : -95 + rnd() * 30, r: 10 + rnd() * 22, y: (i < 6 ? 16 : 24) + rnd() * 13, w: (0.10 + rnd() * 0.07) * (rnd() < 0.5 ? -1 : 1), ph: rnd() * 6.28, flap: 3.2 + rnd() * 1.2 });
+  for (let i = 0; i < N; i++) birds.push({ p: V(0, 30, 0), a: 0, lift: 0, scare: 0, cx: i < 6 ? 30 + rnd() * 50 : 20 + rnd() * 60, cz: i < 6 ? -30 + rnd() * 28 : -95 + rnd() * 30, r: 10 + rnd() * 22, y: (i < 6 ? 16 : 24) + rnd() * 13, w: (0.10 + rnd() * 0.07) * (rnd() < 0.5 ? -1 : 1), ph: rnd() * 6.28, fl: 0, flap: 3.2 + rnd() * 1.2 });
   const tri = (o, a, b, c) => { pos.set([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z], o); };
   const P = V(0, 0, 0), F = V(0, 0, 0), R = V(0, 0, 0), U = V(0, 1, 0), pt = (f, r, u) => P.clone().addScaledVector(F, f).addScaledVector(R, r).addScaledVector(U, u);
-  function update(t) {
+  const api = { mesh, update, count: N, birds }; // count: how many are flying (the idle game brings them back one by one)
+  function update(t, dt = 0) {
     birds.forEach((b, i) => {
-      const a = b.ph + t * b.w, dir = Math.sign(b.w);
-      P.set(b.cx + b.r * Math.cos(a), b.y + 1.5 * Math.sin(t * 0.21 + b.ph), b.cz + b.r * Math.sin(a));
+      if (i >= api.count) { pos.fill(0, i * 54, i * 54 + 54); b.gone = true; return; }
+      if (b.gone || !b.init) { b.a = b.ph + t * b.w; b.init = true; b.gone = false; }
+      const scared = t < b.scare; b.a += b.w * dt * (scared ? 3 : 1); b.lift += ((scared ? 7 : 0) - b.lift) * Math.min(1, dt * 2);
+      const a = b.a, dir = Math.sign(b.w);
+      P.set(b.cx + b.r * Math.cos(a), b.y + b.lift + 1.5 * Math.sin(t * 0.21 + b.ph), b.cz + b.r * Math.sin(a)); b.p.copy(P);
       F.set(-Math.sin(a) * dir, 0, Math.cos(a) * dir); R.set(F.z, 0, -F.x);
-      const glide = Math.sin(t * 0.35 + b.ph * 3) > 0.25, beat = glide ? 0.12 : Math.sin(t * b.flap * 2 + b.ph), up = 0.55 * beat, o = i * 54;
+      const glide = !scared && Math.sin(t * 0.35 + b.ph * 3) > 0.25, beat = glide ? 0.12 : Math.sin(t * b.flap * (scared ? 4.5 : 2) + b.ph), up = 0.55 * beat, o = i * 54;
       const body0 = pt(0.42, 0, 0), body1 = pt(-0.48, 0, 0.02);
       for (const sd of [-1, 1]) {
         const elbow = pt(0.10, sd * 0.62, 0.10 + up * 0.45), tip = pt(-0.16, sd * 1.35, 0.02 + up), oo = o + (sd < 0 ? 0 : 18);
@@ -312,16 +318,49 @@ function makeGulls(scene) {
     });
     g.attributes.position.needsUpdate = true;
   }
-  return { mesh, update };
+  return api;
+}
+
+// ---------- a rainbow over the waterfall's pool (the game lights it for a while when the fall is tapped) ----------
+function makeRainbow(scene, foot) {
+  const COL = [[0.95, 0.25, 0.3], [1, 0.58, 0.2], [1, 0.9, 0.3], [0.4, 0.85, 0.4], [0.3, 0.7, 1], [0.35, 0.4, 0.95], [0.65, 0.4, 0.9]];
+  const N = 40, R0 = 15, W = 1.0, pos = [], col = [], idx = [];
+  for (let b = 0; b <= COL.length; b++) for (let k = 0; k <= N; k++) {
+    const th = (k / N) * Math.PI, r = R0 + b * W, edge = b === 0 || b === COL.length ? 0 : 1, c = COL[Math.min(b, COL.length - 1)];
+    pos.push(Math.cos(th) * r, Math.sin(th) * r, 0); col.push(c[0], c[1], c[2], edge * Math.sin(th) ** 0.5);
+  }
+  for (let b = 0; b < COL.length; b++) for (let k = 0; k < N; k++) { const i = b * (N + 1) + k, j = i + N + 1; idx.push(i, i + 1, j, i + 1, j + 1, j); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx);
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0, fog: false, toneMapped: false });
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 8; m.visible = false;
+  m.position.set(foot ? foot.x + 8 : 38, 0, foot ? foot.z + 30 : -55); scene.add(m);
+  return { mesh: m, until: -1, pos: V(m.position.x, 8, m.position.z),
+    update(t, camera) { const on = t < this.until; mat.opacity += ((on ? 0.55 : 0) - mat.opacity) * 0.06; m.visible = mat.opacity > 0.01; m.rotation.y = Math.atan2(camera.position.x - m.position.x, camera.position.z - m.position.z); } };
 }
 
 export function makeLife({ scene, sea, waves, world }) {
   const boats = world.boats.length ? makeBoats(scene, world, waves) : { boats: [], update() {} };
   const fountain = world.boats.length ? makeFountain(scene, sea) : null;
   const bar = makeBar(scene), gulls = makeGulls(scene), fall = world.boats.length ? makeFall(scene, sea) : { update() {} };
-  let first = true;
-  return {
-    boats, fountain, bar, gulls, fall,
-    update(t, dt) { boats.update(t, first ? 0 : dt, first); first = false; bar.sway.value = t * 0.9; gulls.update(t); fall.update(t); },
+  const rainbow = makeRainbow(scene, fall.foot);
+  // a coconut that falls a little way when a palm is tapped
+  const nuts = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 1), new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.9 })); m.visible = false; m.frustumCulled = false; scene.add(m); return { m, t0: 0, y0: 0 }; });
+  let first = true, surge = -1, nutI = 0;
+  const jet = fountain && fountain.children[0], deck = L.main.deck;
+  const api = {
+    boats, fountain, bar, gulls, fall, rainbow, splash: null,
+    palms: bar.crowns, jetPos: V(L.main.x, deck + 2.6, L.main.z),
+    dropNut(i, t) { const c = bar.crowns[i]; if (!c) return; const n = nuts[nutI++ % nuts.length]; n.t0 = t; n.m.position.copy(c.pos); n.y0 = c.pos.y; n.m.scale.setScalar(c.size); n.m.visible = true; },
+    scareGull(i, t) { const b = gulls.birds[i]; if (b) b.scare = t + 2.6; },
+    boostBoat(i, t) { const b = boats.boats[i]; if (b) b.boost = t + 9; },
+    surgeFountain(t) { surge = t; },
+    showRainbow(t) { rainbow.until = t + 30; },
+    update(t, dt, camera) {
+      boats.update(t, first ? 0 : dt, first); first = false; bar.sway.value = t * 0.9; gulls.update(t, dt); fall.update(t);
+      if (camera) rainbow.update(t, camera);
+      if (jet) { const k = surge < 0 ? 0 : Math.max(0, 1 - (t - surge) / 3.2), e = Math.sin(Math.min(1, k * 1.6) * Math.PI / 2); jet.scale.set(1 + 0.25 * e, 1 + 0.5 * e, 1 + 0.25 * e); jet.position.y = -(deck + 1.98) * 0.5 * e; }
+      for (const n of nuts) if (n.m.visible) { const d = t - n.t0, y = n.y0 - 4.9 * d * d; n.m.position.y = y; n.m.rotation.x = d * 6; if (d > 0.9) n.m.visible = false; }
+    },
   };
+  return api;
 }

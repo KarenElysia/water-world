@@ -8,6 +8,10 @@ import { LAYOUT, FEET, makeDepthMap, makeBarGeometry, seaDepth } from './world.j
 import { loadWorld } from './stone.js';
 import { makeLife } from './life.js';
 import { makePost } from './post.js';
+import { makeGame } from './game/index.js';
+import { makeNature } from './nature.js';
+import { makeAnimals } from './animals.js';
+import { natureOf } from './game/state.js';
 
 const Q = new URLSearchParams(location.search);
 const num = (k, d) => (Q.has(k) && Q.get(k) !== '' && !Number.isNaN(Number(Q.get(k))) ? Number(Q.get(k)) : d);
@@ -41,8 +45,14 @@ async function start() {
 
   const world = await loadWorld({ scene, sea, renderer, sunDir, sunColor, onProgress: (f) => loader.progress(0.55 + 0.35 * f), skip: Q.has('nomodels') });
   const life = makeLife({ scene, sea, waves, world, sunDir });
+  const game = Q.has('nogame') ? null : makeGame({ life, sea, camera, canvas, query: Q });
+  // the green and the animals (?nonature leaves them out); how much follows the game's facility levels
+  const nature = Q.has('nonature') ? null : makeNature({ scene, waves, life }), animals = Q.has('nonature') ? null : makeAnimals({ scene, waves, life });
+  if (game) game.ctx.providers.push(...[nature, animals].filter(Boolean));
+  const greenery = (t, dt) => { const st = game ? game.state : { lv: [0, 0, 0, 0, 0, 0] }, n = game ? natureOf(st) : 0; nature?.update(t, dt, camera, n, st.lv); animals?.update(t, dt, camera, n, st.lv); };
   loader.progress(0.92);
   const sound = makeSound({ camera, layout: LAYOUT, fallFoot: life.fall.foot || null, fallHeight: ((LAYOUT.islets || []).find((q) => q.fall) || {}).H || 0 });
+  if (game) game.ctx.sound = sound;
   await new Promise((r) => setTimeout(r, 30)); sound.prepare();        // (the pause lets the bar paint first)
   const snd = document.getElementById('snd');
   const showSound = () => { snd.setAttribute('aria-pressed', String(!sound.muted)); snd.title = sound.muted ? 'Sound is off' : 'Sound is on'; };
@@ -58,7 +68,13 @@ async function start() {
   const view = { az: num('az', HOME.az) * DEG, el: num('el', HOME.el) * DEG, dist: num('dist', HOME.dist), vaz: 0, vel: 0, target: new THREE.Vector3(), fit: 1, tall: 0, pivot: null };
   const LIM = { az: [-78 * DEG, 96 * DEG], el: [1.2 * DEG, 52 * DEG], dist: [24, 150] };
   const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
-  let pr = 1; const quality = { cap: num('cap', 3.0e6), slow: 0, n: 0, last: 0 };
+  // how much is drawn: cap = pixels at most. A machine that cannot keep up steps down: fewer pixels, then the mirror every other frame, then no bloom
+  let pr = 1; const phone = matchMedia('(pointer: coarse)').matches, quality = { cap: num('cap', phone ? 1.3e6 : 3.0e6), floor: 0.55e6, step: 0, slow: 0, n: 0, last: 0 };
+  function lower() {
+    if (quality.cap > quality.floor) { quality.cap = Math.max(quality.floor, Math.min(quality.cap, renderer.domElement.width * renderer.domElement.height) * 0.72); resize(); }
+    else if (quality.step === 0) { quality.step = 1; sea.update.mirrorEvery = 2; }
+    else if (quality.step === 1) { quality.step = 2; post.bloom = false; }
+  }
   function resize() {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
     pr = num('px', Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(quality.cap / (w * h))));
@@ -168,7 +184,7 @@ async function start() {
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (tour.on) setTour(false); view.dist = clamp(view.dist * Math.exp(e.deltaY * 0.0012), lim().dist); hintOff(); }, { passive: false });
   addEventListener('blur', () => { ptrs.clear(); pinch = 0; canvas.classList.remove('drag'); });
-  addEventListener('keydown', (e) => { const s = e.shiftKey ? 3 : 1, LIM = lim();
+  addEventListener('keydown', (e) => { if (e.target.closest?.('textarea, input, .lg-dlg')) return; const s = e.shiftKey ? 3 : 1, LIM = lim();
     if (e.key === 't' || e.key === 'T') { setTour(!tour.on); hintOff(); return; }
     if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey) { sound.setMuted(!sound.muted); showSound(); return; }
     if (/^Arrow|^[-+=]$/.test(e.key) && tour.on) setTour(false);
@@ -179,17 +195,17 @@ async function start() {
   // ---- loop ----
   const timer = new THREE.Timer(); timer.connect(document);
   const fixedT = Q.has('t') ? num('t', 0) : null;
-  const hide = [sea.floor, sea.surface, sky.dome, clouds, barSand, ...world.hideInMirror];
+  const hide = [sea.floor, sea.surface, sky.dome, clouds, barSand, ...world.hideInMirror, ...(nature ? [nature.small] : [])]; if (animals) sea.update.tiny = [animals.small];
   let frames = 0, tPrev = 0, entered = false, waitN = 0;
-  const api = { view, sea, waves, world, life, grade, post, quality, renderer, scene, camera, time: 0, frames: 0, stepTo: null, seaDepth, LIM, tour, setTour, sound };
+  const api = { view, sea, waves, world, life, nature, animals, grade, post, quality, lower, renderer, scene, camera, time: 0, frames: 0, stepTo: null, seaDepth, LIM, tour, setTour, sound, game };
   window.__world = api;
 
   function frame(ts) {
     if (ts - quality.last < 13.5 && fixedT == null && api.stepTo == null) return; // a 120 Hz screen still gets 60 pictures a second
     const gap = ts - quality.last; quality.last = ts;
-    if (gap < 200 && frames > 60 && !Q.has('px')) { // slow machine: after 1.5 s of frames under about 45 a second, draw fewer pixels (never fewer than 1.1 M)
+    if (gap < 200 && frames > 60 && !Q.has('px')) { // slow machine: after 1.5 s of frames under about 45 a second, step down
       quality.n++; if (gap > 22) quality.slow++;
-      if (quality.n >= 90) { if (quality.slow > 60 && quality.cap > 1.1e6) { quality.cap = Math.max(1.1e6, quality.cap * 0.72); resize(); } quality.n = quality.slow = 0; }
+      if (quality.n >= 90) { if (quality.slow > 60) lower(); quality.n = quality.slow = 0; }
     }
     timer.update(ts);
     let t = fixedT ?? timer.getElapsed(); if (api.stepTo != null) t = api.stepTo;
@@ -199,23 +215,26 @@ async function start() {
 
     if (!ptrs.size) { view.az = clamp(view.az + view.vaz, lim().az); view.el = clamp(view.el + view.vel, lim().el); view.vaz *= 0.9; view.vel *= 0.9; }
     placeCamera(t, entered ? dt : 0);
-    if (entered) sound.update(t);
+    if (entered) { sound.update(t); if (game) game.update(t, dt); }
     waves.update(t);
-    life.update(t, dt, camera);
+    life.update(t, dt, camera); greenery(t, dt);
     world.update(t, camera);
     clouds.userData.update(t); sea.shared.uPanoRot.value = cloudRing.state.drift;
     { let on = 0; for (const q of sea.shared.uRip.value) if (q.w > 0 && t - q.z < 6.5 && t >= q.z) on = 1; sea.shared.uRipOn.value = on; }
+    const unseen = []; // the very first picture (behind the loader) draws everything once, so no shader is built when an animal first appears
+    if (!frames) scene.traverse((o) => { if (!o.visible) { unseen.push(o); o.visible = true; } });
     sea.update(scene, camera, t, hide);
     post.render(scene, camera);
+    if (unseen.length) { for (const o of unseen) o.visible = false; sea.refresh(); }
     frames++; api.frames = frames;
-    if (frames === 3) loader.ready((withSound) => { sound.setMuted(!withSound); showSound(); entered = true; syncUI(); tourBtn.classList.add('ready'); snd.classList.add('on'); hintTimer = setTimeout(() => hint.classList.add('on'), 1600); setTimeout(hintOff, 9000); });
+    if (frames === 3) loader.ready((withSound) => { sound.setMuted(!withSound); showSound(); entered = true; syncUI(); tourBtn.classList.add('ready'); snd.classList.add('on'); if (game) game.show(); hintTimer = setTimeout(() => hint.classList.add('on'), 1600); setTimeout(hintOff, 9000); });
   }
   renderer.setAnimationLoop(frame);
 
   if (Q.has('nomirror')) sea.update.skip = true;
   api.bench = (n = 120) => {
     const gl = renderer.getContext(), px = new Uint8Array(4);
-    const run = () => { for (let i = 0; i < n; i++) { const t = 100 + i / 60; placeCamera(t, 0); waves.update(t); life.update(t, 1 / 60, camera); world.update(t, camera); sea.update(scene, camera, t, hide); post.render(scene, camera); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+    const run = () => { for (let i = 0; i < n; i++) { const t = 100 + i / 60; placeCamera(t, 0); waves.update(t); life.update(t, 1 / 60, camera); greenery(t, 1 / 60); world.update(t, camera); sea.update(scene, camera, t, hide); post.render(scene, camera); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
     run(); const t0 = performance.now(); run(); const ms = (performance.now() - t0) / n;
     return { ms: +ms.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, px: [renderer.domElement.width, renderer.domElement.height] };
   };
